@@ -82,6 +82,22 @@
           <div id="track-progress-bar" class="track-progress-bar">
             <div class="progress-handle"></div>
           </div>
+          <div id="soundwave-scrubber" class="soundwave-scrubber" aria-hidden="true">
+            <div id="soundwave-bg" class="soundwave-layer soundwave-bg"></div>
+            <div id="soundwave-fill" class="soundwave-layer soundwave-fill"></div>
+            <div class="visualizer-thumb"></div>
+          </div>
+          <div id="squiggly-scrubber" class="squiggly-scrubber" aria-hidden="true">
+            <div class="squiggly-track"></div>
+            <div class="squiggly-fill-wrap">
+              <div class="squiggly-wave">
+                <svg class="squiggly-svg" viewBox="0 0 360 12" preserveAspectRatio="none">
+                  <path d="M0 6 Q 6 1, 12 6 T 24 6 T 36 6 T 48 6 T 60 6 T 72 6 T 84 6 T 96 6 T 108 6 T 120 6 T 132 6 T 144 6 T 156 6 T 168 6 T 180 6 T 192 6 T 204 6 T 216 6 T 228 6 T 240 6 T 252 6 T 264 6 T 276 6 T 288 6 T 300 6 T 312 6 T 324 6 T 336 6 T 348 6 T 360 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                </svg>
+              </div>
+            </div>
+            <div class="squiggly-thumb"></div>
+          </div>
         </div>
         <span id="time-duration" class="time-label">0:00</span>
       </div>
@@ -89,8 +105,135 @@
 
     <!-- Karaoke Lyrics Stream Container -->
     <main class="lyrics-viewport">
+      <div id="onboarding-card" class="onboarding-card hidden">
+        <div class="onboarding-header-row">
+          <span class="onboarding-step-label" id="onboarding-step-label">1 / 6</span>
+          <button type="button" id="btn-onboarding-skip" class="onboarding-skip-link">Skip</button>
+        </div>
+        <div class="onboarding-slides">
+          <!-- Step 0: Welcome & Version -->
+          <div class="onboarding-slide active" data-step="0">
+            <div class="onboarding-version-pill" id="onboarding-version-pill">v1.2.4</div>
+            <h3 class="onboarding-title">Welcome to LyricsFloat</h3>
+            <p class="onboarding-desc">Floating synced lyrics for Spotify Desktop with pronunciation, translations, and themes.</p>
+            <button type="button" id="demo-open-changelog" class="onboarding-btn-ghost" style="margin-top: 6px;">View Changelog</button>
+          </div>
+          <!-- Step 1: UI Controls Spotlight -->
+          <div class="onboarding-slide" data-step="1">
+            <h3 class="onboarding-title">Quick Controls</h3>
+            <p class="onboarding-desc">Highlighted above—everything stays compact until needed.</p>
+            <div class="onboarding-demo-box onboarding-controls-list">
+              <div class="control-hint-item"><strong>あ→a / 文A</strong><span>Toggle pronunciation &amp; meaning</span></div>
+              <div class="control-hint-item"><strong>Pin &amp; Gear</strong><span>Keep always-on-top or open Settings</span></div>
+              <div class="control-hint-item"><strong>Track Banner</strong><span>Hover for Play/Skip; click art to enlarge</span></div>
+            </div>
+          </div>
+          <!-- Step 2: Interactive Lyrics + Romaji + Translation -->
+          <div class="onboarding-slide" data-step="2">
+            <h3 class="onboarding-title">Synced Lyrics &amp; Meaning</h3>
+            <p class="onboarding-desc">Automatic pronunciation and translation for multi-language tracks.</p>
+            <div class="onboarding-demo-box">
+              <div class="demo-lyric-orig">君の声を聴かせて</div>
+              <div class="demo-lyric-romaji" id="demo-lyric-romaji">kimi no koe wo kikasete</div>
+              <div class="demo-lyric-trans" id="demo-lyric-trans">Let me hear your voice</div>
+              <div class="demo-toggle-row">
+                <button type="button" class="demo-chip active" id="demo-toggle-romaji">あ→a Romaji</button>
+                <button type="button" class="demo-chip active" id="demo-toggle-trans">文A Meaning</button>
+              </div>
+            </div>
+          </div>
+          <!-- Step 3: Live Scrubber Switcher -->
+          <div class="onboarding-slide" data-step="3">
+            <h3 class="onboarding-title">Pick Your Scrubber</h3>
+            <p class="onboarding-desc">Look at the timeline above—try each style live:</p>
+            <div class="onboarding-demo-box">
+              <div class="demo-scrubber-pills" id="demo-scrubber-pills">
+                <button type="button" class="demo-chip active" data-demo-scrubber="line">Line</button>
+                <button type="button" class="demo-chip" data-demo-scrubber="squiggly">Squiggly</button>
+                <button type="button" class="demo-chip" data-demo-scrubber="visualizer">Visualizer</button>
+              </div>
+              <div class="demo-scrubber-hint" id="demo-scrubber-hint">Clean minimal progress bar</div>
+            </div>
+          </div>
+          <!-- Step 4: Live Theme Picker -->
+          <div class="onboarding-slide" data-step="4">
+            <h3 class="onboarding-title">Choose a Theme</h3>
+            <p class="onboarding-desc">Pin always-on-top or resize down to 280×320.</p>
+            <div class="onboarding-demo-box">
+              <div class="demo-theme-row" id="demo-theme-row">
+                <button type="button" class="demo-theme-swatch" data-demo-theme="theme-neon-violet" title="Violet" style="background: linear-gradient(135deg, #c084fc, #38bdf8);"></button>
+                <button type="button" class="demo-theme-swatch" data-demo-theme="theme-cyberpunk-cyan" title="Cyan" style="background: linear-gradient(135deg, #06b6d4, #facc15);"></button>
+                <button type="button" class="demo-theme-swatch" data-demo-theme="theme-crimson-sunset" title="Crimson" style="background: linear-gradient(135deg, #f43f5e, #fb923c);"></button>
+                <button type="button" class="demo-theme-swatch" data-demo-theme="theme-emerald-glass" title="Emerald" style="background: linear-gradient(135deg, #10b981, #06b6d4);"></button>
+                <button type="button" class="demo-theme-swatch active" data-demo-theme="theme-nordic-frost" title="Frost" style="background: linear-gradient(135deg, #e2e8f0, #94a3b8);"></button>
+              </div>
+              <div class="demo-scrubber-hint" id="demo-theme-name">Frost</div>
+            </div>
+          </div>
+          <!-- Step 5: Interactive Settings Spotlight -->
+          <div class="onboarding-slide" data-step="5">
+            <h3 class="onboarding-title">Fine-Tune in Settings</h3>
+            <p class="onboarding-desc">Customize lyrics size, alignment, ambient tint, and translation language.</p>
+            <div class="onboarding-demo-box onboarding-settings-demo">
+              <div class="demo-setting-row">
+                <span>Lyrics Size</span>
+                <input type="range" id="demo-font-range" min="14" max="36" value="18" class="demo-range-input">
+                <span id="demo-font-val" class="demo-val-pill">18px</span>
+              </div>
+              <div class="demo-setting-row">
+                <span>Translate To</span>
+                <select id="demo-target-lang" class="demo-select-input">
+                  <option value="en">English</option>
+                  <option value="id">Indonesian</option>
+                  <option value="ja">Japanese</option>
+                  <option value="ko">Korean</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                </select>
+              </div>
+              <div class="demo-toggle-row" id="demo-align-pills">
+                <button type="button" class="demo-chip" data-demo-align="left">Left</button>
+                <button type="button" class="demo-chip active" data-demo-align="center">Center</button>
+                <button type="button" class="demo-chip" data-demo-align="right">Right</button>
+                <button type="button" class="demo-chip active" id="demo-toggle-tint">Album Tint</button>
+              </div>
+              <button type="button" id="demo-open-settings" class="onboarding-btn-ghost" style="margin-top: 2px; padding: 4px 10px; font-size: 11px;">Open Full Settings</button>
+            </div>
+          </div>
+        </div>
+        <div class="onboarding-footer">
+          <div class="onboarding-dots">
+            <span class="onboarding-dot active" data-dot="0"></span>
+            <span class="onboarding-dot" data-dot="1"></span>
+            <span class="onboarding-dot" data-dot="2"></span>
+            <span class="onboarding-dot" data-dot="3"></span>
+            <span class="onboarding-dot" data-dot="4"></span>
+            <span class="onboarding-dot" data-dot="5"></span>
+          </div>
+          <div class="onboarding-actions">
+            <button type="button" id="btn-onboarding-back" class="onboarding-btn-ghost hidden">Back</button>
+            <button type="button" id="btn-onboarding-next" class="onboarding-btn-primary">Next</button>
+          </div>
+        </div>
+      </div>
+      <div id="onboarding-enjoy" class="onboarding-enjoy hidden">
+        <div class="idle-pulse-ring"></div>
+        <h3 class="onboarding-title">You're all set</h3>
+        <p class="onboarding-desc">Enjoy LyricsFloat</p>
+      </div>
+      <div id="whats-new-spotlight" class="whats-new-spotlight hidden">
+        <div class="whats-new-card">
+          <div class="onboarding-version-pill" id="whats-new-version-pill">Updated to v1.2.4</div>
+          <h4 class="whats-new-heading">New in this release</h4>
+          <p class="whats-new-text">Try the new <strong>Squiggly</strong> &amp; live <strong>Visualizer</strong> scrubbers on the highlighted timeline above, or switch styles anytime in Settings.</p>
+          <div class="whats-new-actions">
+            <button type="button" id="btn-whats-new-try" class="onboarding-btn-ghost">Open Settings</button>
+            <button type="button" id="btn-whats-new-dismiss" class="onboarding-btn-primary">Got it</button>
+          </div>
+        </div>
+      </div>
       <div id="lyrics-stream" class="lyrics-stream">
-        <div class="lyrics-idle-message">
+        <div id="lyrics-idle-default" class="lyrics-idle-message hidden">
           <div class="idle-pulse-ring"></div>
           <span>Spotify Desktop playback will sync automatically</span>
         </div>
@@ -168,6 +311,23 @@
             <div class="setting-item checkbox-row">
               <label for="check-album-tint">Album Art Ambient Background Tint</label>
               <input type="checkbox" id="check-album-tint" checked>
+            </div>
+            <div class="setting-item">
+              <label>Timeline Scrubber Style</label>
+              <div class="alignment-btn-group" id="scrubber-style-group">
+                <button type="button" class="scrubber-style-btn active" data-scrubber="line">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"></line></svg>
+                  <span>Line</span>
+                </button>
+                <button type="button" class="scrubber-style-btn" data-scrubber="squiggly">
+                  <svg width="16" height="14" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 7c2-4 4-4 6 0s4 4 6 0 4-4 6 0 4 4 6 0"/></svg>
+                  <span>Squiggly</span>
+                </button>
+                <button type="button" class="scrubber-style-btn" data-scrubber="visualizer">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="16" x2="4" y2="20"></line><line x1="9" y1="8" x2="9" y2="20"></line><line x1="14" y1="4" x2="14" y2="20"></line><line x1="19" y1="11" x2="19" y2="20"></line></svg>
+                  <span>Visualizer</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -274,9 +434,26 @@
               <div class="about-info">
                 <div class="about-header-row">
                   <span class="about-app-title">LyricsFloat</span>
-                  <span class="about-badge">v1.2.3 (261006)</span>
+                  <span class="about-badge">v1.2.4 (261117)</span>
                 </div>
                 <span class="about-creator">Made by: <strong>ciszu</strong></span>
+              </div>
+            </div>
+
+            <!-- In-App GitHub Updater -->
+            <div class="update-card" id="update-card">
+              <div class="update-card-top">
+                <div class="update-card-info">
+                  <div class="update-card-title">App Updates</div>
+                  <div class="update-card-status" id="update-status-text">Check GitHub Releases for updates</div>
+                </div>
+                <button type="button" id="btn-check-update" class="mini-btn update-btn">Check</button>
+              </div>
+              <div class="update-progress-wrap hidden" id="update-progress-wrap">
+                <div class="update-progress-track">
+                  <div class="update-progress-bar" id="update-progress-bar"></div>
+                </div>
+                <span class="update-progress-pct" id="update-progress-pct">0%</span>
               </div>
             </div>
 
@@ -300,7 +477,9 @@
 
   <!-- Full-Size Artwork Preview Modal -->
   <div id="artwork-modal" class="artwork-modal-backdrop hidden">
-    <button id="btn-close-artwork" class="artwork-modal-close-btn" title="Close preview">&times;</button>
+    <button id="btn-close-artwork" class="artwork-modal-close-btn" title="Close preview">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    </button>
     <div class="artwork-modal-container">
       <img id="artwork-modal-img" class="artwork-modal-img" src="" alt="Album Artwork Preview">
       <div id="artwork-modal-meta" class="artwork-modal-meta">
@@ -336,6 +515,7 @@
   <script src="marquee.js"></script>
   <script src="playback-controller.js"></script>
   <script src="settings-controller.js"></script>
+  <script src="onboarding-controller.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -6,7 +6,25 @@ All notable changes to LyricsFloat will be documented in this file.
 
 ## Version 1.2
 
-### [1.2.3] - 2026-10-06 (`261006`)
+### [1.2.4] - 2026-12-17 (`261217`)
+
+#### ✨ What's New
+- **Timeline Scrubber Styles:** Added a **Timeline Scrubber Style** selector in **Settings → Appearance** with three modes: **Line**, **Squiggly** (Material You-style wave that smoothly flattens when paused), and **Visualizer** (width-adaptive real-time system audio spectrum), each with a unique hover handle.
+- **Interactive Onboarding & What's New Spotlight:** Added a 6-step first-time intro with live Romaji/Meaning toggles, scrubber & theme previews, Settings controls, UI spotlight dimming, and a post-update What's New spotlight.
+- **In-App GitHub Updater:** Added an **App Updates** card in **Settings → About** to check GitHub Releases and download/install updates directly inside the app with a live progress bar.
+
+#### 🛠️ What's Been Modified
+- **Universal Design Tokens & Window Sizing:** Unified spacing, radii, and theme-reactive card surfaces across Settings, Updater, Changelog, and Onboarding, with a `480×560` first-time window size (`280×320` minimum).
+- **Modular Onboarding & Updater Architecture:** Extracted `OnboardingController`, `UpdaterController`, and `UpdaterService` into dedicated modules.
+
+#### 🐛 Bug Fixes
+- **Stuck Translation Pill:** Fixed the *"Translating lyrics..."* pill remaining visible after translated lyrics had already loaded.
+- **Loading Ring & Config Migration:** Fixed the squished loading pulse ring and ensured existing `config.json` files automatically migrate new settings keys on upgrade.
+- **Duet & Variant Lyrics Matching:** Fixed wrong lyrics being selected when a track has solo and duet/featured variants on the same album (such as *"Love Never Felt So Good"* by Michael Jackson & Justin Timberlake) by disambiguating metadata via track duration and re-fetching lyrics when full artist credits are resolved.
+
+---
+
+### [1.2.3] - 2026-11-17 (`261117`)
 
 #### ✨ What's New
 - **Album-Aware Artwork Blurring:** When changing songs, the cover art softens with a subtle Gaussian blur to give a clear visual cue that it is loading until the new track's lyrics and artwork arrive. If the incoming track belongs to the same album as the previous song, the artwork remains crisp and unblurred.

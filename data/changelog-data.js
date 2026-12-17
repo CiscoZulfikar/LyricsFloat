@@ -11,10 +11,44 @@
     isExpanded: true,
     releases: [
       {
-        version: 'v1.2.3',
-        date: '261006',
+        version: 'v1.2.4',
+        date: '261217',
         isLatest: true,
         isExpanded: true,
+        sections: [
+          {
+            type: 'new',
+            title: "✨ What's New",
+            items: [
+              { title: "Timeline Scrubber Styles", desc: "Added a <strong>Timeline Scrubber Style</strong> selector in <strong>Settings → Appearance</strong> with three modes: <strong>Line</strong>, <strong>Squiggly</strong> (Material You-style wave that flattens when paused), and <strong>Visualizer</strong> (width-adaptive real-time system audio spectrum), each with a unique hover handle." },
+              { title: "Interactive Onboarding & What's New Spotlight", desc: "Added a 6-step first-time intro with live Romaji/Meaning toggles, scrubber &amp; theme previews, Settings controls, UI spotlight dimming, and a post-update What's New spotlight." },
+              { title: "In-App GitHub Updater", desc: "Added an <strong>App Updates</strong> card in <strong>Settings → About</strong> to check GitHub Releases and download/install updates directly inside the app with a live progress bar." }
+            ]
+          },
+          {
+            type: 'mod',
+            title: "🛠️ What's Been Modified",
+            items: [
+              { title: "Universal Design Tokens & Window Sizing", desc: "Unified spacing, radii, and theme-reactive card surfaces across Settings, Updater, Changelog, and Onboarding, with a 480×560 first-time window size (280×320 minimum)." },
+              { title: "Modular Onboarding & Updater Architecture", desc: "Extracted <code>OnboardingController</code>, <code>UpdaterController</code>, and <code>UpdaterService</code> into dedicated modules." }
+            ]
+          },
+          {
+            type: 'fix',
+            title: "🐛 Bug Fixes",
+            items: [
+              { title: "Stuck Translation Pill", desc: "Fixed the <em>\"Translating lyrics...\"</em> pill remaining visible after translated lyrics had already loaded." },
+              { title: "Loading Ring & Config Migration", desc: "Fixed the squished loading pulse ring and ensured existing <code>config.json</code> files automatically migrate new settings keys on upgrade." },
+              { title: "Duet & Variant Lyrics Matching", desc: "Fixed wrong lyrics being selected when a track has solo and duet/featured variants on the same album (such as <em>\"Love Never Felt So Good\"</em> by Michael Jackson &amp; Justin Timberlake) by disambiguating metadata via track duration and re-fetching lyrics when full artist credits are resolved." }
+            ]
+          }
+        ]
+      },
+      {
+        version: 'v1.2.3',
+        date: '261117',
+        isLatest: false,
+        isExpanded: false,
         sections: [
           {
             type: 'new',

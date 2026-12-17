@@ -22,9 +22,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (playbackController.timeCurrent) {
         playbackController.timeCurrent.textContent = playbackController.formatTime(currentMs);
       }
-      if (playbackController.currentDurationMs > 0 && playbackController.trackProgressBar) {
+      if (playbackController.currentDurationMs > 0) {
         const pct = Math.min(100, Math.max(0, (currentMs / playbackController.currentDurationMs) * 100));
-        playbackController.trackProgressBar.style.width = `${pct}%`;
+        playbackController.setProgressPercent(pct);
       }
     }
   });
@@ -42,6 +42,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   settingsController.onTargetLangChange = (targetLang) => {
     translationPill.setLoading(true, targetLang);
+  };
+
+  settingsController.onScrubberStyleChange = (style) => {
+    if (playbackController && typeof playbackController.setRealtimeEnabled === 'function') {
+      playbackController.setRealtimeEnabled(style === 'visualizer');
+    }
   };
 
   settingsController.onOpen = () => {
@@ -361,6 +367,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let loadedTrackKey = '';
   let pendingTrackKey = '';  // Track key we've already started loading (guards against double handleTrackSwitch)
   let lastEnrichedData = null;
+  let isOnboardingActive = false;
 
   // State Transition Orchestration
   let isTransitioningOut = false;
@@ -510,7 +517,9 @@ document.addEventListener('DOMContentLoaded', async () => {
           return;
         }
         executeContentTransition(() => {
+          if (!isOnboardingActive) {
           syncEngine.showLoading(newTitle, newArtist);
+        }
         }, 'lyrics-loading-enter');
         pendingContinuousTransition = null;
         deferredLoadingTimer = null;
@@ -519,7 +528,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Manual skip / unrelated track / cold load: show loading immediately
       pendingContinuousTransition = null;
       executeContentTransition(() => {
-        syncEngine.showLoading(newTitle, newArtist);
+        if (!isOnboardingActive) {
+          syncEngine.showLoading(newTitle, newArtist);
+        }
       }, 'lyrics-loading-enter');
     }
 
@@ -532,6 +543,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (deferredLoadingTimer) {
         clearTimeout(deferredLoadingTimer);
         deferredLoadingTimer = null;
+      }
+
+      if (isOnboardingActive) {
+        return;
       }
       pendingContinuousTransition = null;
 
@@ -619,7 +634,8 @@ document.addEventListener('DOMContentLoaded', async () => {
           if (!syncEngine.lines || syncEngine.lines.length === 0) {
             syncEngine.loadLyrics(lastEnrichedData);
             updateToolbarCapabilities();
-            translationPill.setLoading(Boolean(lastEnrichedData.isTranslating), lastEnrichedData.targetLang);
+            const hasTrans = syncEngine.hasTranslation();
+            translationPill.setLoading(!hasTrans && Boolean(lastEnrichedData.isTranslating), lastEnrichedData.targetLang);
           }
         }
       }
@@ -640,6 +656,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (state.artist) marquee.updateArtist(state.artist);
     if (state.coverUrl) setCoverArt(state.coverUrl, newTrackKey);
 
+    if (state.title) {
+      playbackController.initSoundwaveBars(`${state.title}___${state.artist || ''}`);
+    }
     playbackController.updatePlaybackState(state);
     syncEngine.updatePlaybackState(state);
   }
@@ -722,6 +741,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         deferredLoadingTimer = null;
       }
 
+      if (isOnboardingActive) {
+        return;
+      }
+
       const transitionMeta = pendingContinuousTransition;
       pendingContinuousTransition = null;
 
@@ -735,13 +758,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         executeContentTransition(() => {
           syncEngine.loadLyrics(enrichedData);
+          if (syncEngine.hasTranslation()) {
+            translationPill.setLoading(false, '', true);
+          }
         }, 'lyrics-loaded-enter');
       }
 
       updateToolbarCapabilities();
 
-      const hasTranslations = Array.isArray(enrichedData?.lines) &&
-        enrichedData.lines.some(l => l.translation && l.translation.trim().length > 0);
+      const hasTranslations = syncEngine.hasTranslation() || (Array.isArray(enrichedData?.lines) &&
+        enrichedData.lines.some(l => l.translation && l.translation.trim().length > 0));
 
       if (hasTranslations || !enrichedData?.isTranslating) {
         translationPill.setLoading(false, '', true);
@@ -780,6 +806,35 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (initialState.config) {
         settingsController.initFromConfig(initialState.config);
       }
+
+      const idleDefault = document.getElementById('lyrics-idle-default');
+      new UpdaterController();
+      const onboardingController = new OnboardingController({
+        settingsController,
+        lyricsContainer,
+        onFinish: () => {
+          isOnboardingActive = false;
+          if (lastEnrichedData && Array.isArray(lastEnrichedData.lines) && lastEnrichedData.lines.length > 0) {
+            executeContentTransition(() => {
+              syncEngine.loadLyrics(lastEnrichedData);
+              updateToolbarCapabilities();
+              if (syncEngine.hasTranslation()) {
+                translationPill.setLoading(false, '', true);
+              }
+              if (syncEngine.activeIndex >= 0) {
+                syncEngine.scrollToIndex(syncEngine.activeIndex, false);
+              }
+            }, 'lyrics-loaded-enter');
+          } else if (syncEngine.lines && syncEngine.lines.length > 0) {
+            if (syncEngine.activeIndex >= 0) {
+              syncEngine.scrollToIndex(syncEngine.activeIndex, false);
+            }
+          } else if (idleDefault) {
+            idleDefault.classList.remove('hidden');
+          }
+        }
+      });
+      isOnboardingActive = onboardingController.init(initialState);
       if (initialState.lyrics && Array.isArray(initialState.lyrics.lines) && initialState.lyrics.lines.length > 0) {
         lastEnrichedData = initialState.lyrics;
         currentTitle = initialState.lyrics.title || '';
@@ -797,13 +852,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (initialState.lyrics.isExplicit !== undefined) {
           setExplicitBadge(initialState.lyrics.isExplicit);
         }
-        executeContentTransition(() => {
-          syncEngine.loadLyrics(initialState.lyrics);
-        }, 'lyrics-loaded-enter');
-        updateToolbarCapabilities();
-        translationPill.setLoading(Boolean(initialState.lyrics.isTranslating), initialState.lyrics.targetLang);
+        if (!isOnboardingActive) {
+          executeContentTransition(() => {
+            syncEngine.loadLyrics(initialState.lyrics);
+          }, 'lyrics-loaded-enter');
+          updateToolbarCapabilities();
+          const hasInitTrans = Array.isArray(initialState.lyrics.lines) &&
+            initialState.lyrics.lines.some(l => l.translation && l.translation.trim().length > 0);
+          translationPill.setLoading(!hasInitTrans && Boolean(initialState.lyrics.isTranslating), initialState.lyrics.targetLang);
+        }
       } else if (initialState.playbackState && initialState.playbackState.title) {
         applyPlaybackState(initialState.playbackState);
+      } else if (!isOnboardingActive && idleDefault) {
+        idleDefault.classList.remove('hidden');
       }
       if (initialState.playbackState) {
         playbackController.updatePlaybackState(initialState.playbackState);

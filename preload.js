@@ -26,7 +26,12 @@ contextBridge.exposeInMainWorld('lyricsFloatAPI', {
   controlPlayback: (action) => ipcRenderer.invoke('control-playback', action),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   retryLyrics: () => ipcRenderer.invoke('retry-lyrics'),
-  clearCache: () => ipcRenderer.invoke('clear-cache')
+  clearCache: () => ipcRenderer.invoke('clear-cache'),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+  downloadAndInstallUpdate: (payload) => ipcRenderer.invoke('download-and-install-update', payload),
+  onUpdateDownloadProgress: (callback) => {
+    ipcRenderer.on('update-download-progress', (_event, value) => callback(value));
+  }
 });
 
 

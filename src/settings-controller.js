@@ -59,6 +59,8 @@ class SettingsController {
     this.settingsTabPanes = settingsTabPanes || document.querySelectorAll('.settings-tab-pane');
     this.themeCards = themeCards || document.querySelectorAll('.theme-card');
     this.alignmentBtns = alignmentBtns || document.querySelectorAll('.alignment-btn');
+    this.scrubberStyleBtns = document.querySelectorAll('.scrubber-style-btn');
+    this.progressContainer = document.querySelector('.track-progress-container');
     this.selectTargetLang = selectTargetLang || document.getElementById('select-target-lang');
     this.checkShowRomaji = checkShowRomaji || document.getElementById('check-show-romaji');
     this.checkShowTranslation = checkShowTranslation || document.getElementById('check-show-translation');
@@ -158,6 +160,20 @@ class SettingsController {
     }
   }
 
+  setScrubberStyle(style) {
+    const validStyle = ['line', 'squiggly', 'visualizer'].includes(style) ? style : 'line';
+    if (this.progressContainer) {
+      this.progressContainer.classList.toggle('scrubber-soundwave', validStyle === 'visualizer');
+      this.progressContainer.classList.toggle('scrubber-squiggly', validStyle === 'squiggly');
+    }
+    this.scrubberStyleBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scrubber === validStyle);
+    });
+    if (typeof this.onScrubberStyleChange === 'function') {
+      this.onScrubberStyleChange(validStyle);
+    }
+  }
+
   saveLanguageChecklist() {
     const selected = Array.from(this.langCheckboxes)
       .filter(cb => cb.checked)
@@ -246,6 +262,17 @@ class SettingsController {
         this.setLyricsAlignment(align);
         if (window.lyricsFloatAPI) {
           window.lyricsFloatAPI.saveConfig('lyricsAlignment', align);
+        }
+      });
+    });
+
+    // Scrubber Style Buttons
+    this.scrubberStyleBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const style = btn.dataset.scrubber;
+        this.setScrubberStyle(style);
+        if (window.lyricsFloatAPI) {
+          window.lyricsFloatAPI.saveConfig('scrubberStyle', style);
         }
       });
     });
@@ -456,6 +483,12 @@ class SettingsController {
       this.setLyricsAlignment(config.lyricsAlignment);
     } else {
       this.setLyricsAlignment('center');
+    }
+
+    if (config.scrubberStyle) {
+      this.setScrubberStyle(config.scrubberStyle);
+    } else {
+      this.setScrubberStyle('line');
     }
     if (config.albumArtTint === false) {
       if (this.albumAmbientBackdrop) this.albumAmbientBackdrop.classList.add('disabled');

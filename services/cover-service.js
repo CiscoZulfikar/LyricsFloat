@@ -72,7 +72,7 @@ function isTrackMatch(resultTitle, targetTitle) {
 }
 
 
-function scoreTrackCandidate(item, targetTitle, targetArtist, targetAlbum) {
+function scoreTrackCandidate(item, targetTitle, targetArtist, targetAlbum, targetDurationSec = 0) {
   let score = 0;
   const itemTitle = (item.title || item.trackName || '').toLowerCase().trim();
   const targetTitleLower = (targetTitle || '').toLowerCase().trim();
@@ -140,7 +140,28 @@ function scoreTrackCandidate(item, targetTitle, targetArtist, targetAlbum) {
     score += 2000;
   }
 
-  // 5. Official Store Catalog Bonus (iTunes strict label curation)
+  // 5. Duration Proximity (disambiguates solo vs duet/remix variants on the same album)
+  let itemDurationSec = 0;
+  if (typeof item.duration === 'number' && item.duration > 0) {
+    itemDurationSec = item.duration;
+  } else if (typeof item.trackTimeMillis === 'number' && item.trackTimeMillis > 0) {
+    itemDurationSec = item.trackTimeMillis / 1000;
+  }
+
+  if (targetDurationSec > 0 && itemDurationSec > 0) {
+    const diff = Math.abs(itemDurationSec - targetDurationSec);
+    if (diff <= 2) {
+      score += 4000;
+    } else if (diff <= 5) {
+      score += 2000;
+    } else if (diff <= 8) {
+      score += 500;
+    } else {
+      score -= Math.min(diff * 50, 5000);
+    }
+  }
+
+  // 6. Official Store Catalog Bonus (iTunes strict label curation)
   if (item.source === 'itunes' || item.collectionId || item.trackId) {
     score += 800;
   }
@@ -182,13 +203,14 @@ class CoverService {
     this.memoryCache = new Map();
   }
 
-  getCacheKey(title, artist, album) {
-    const raw = `${(title || '').toLowerCase().trim()}___${(artist || '').toLowerCase().trim()}___${(album || '').toLowerCase().trim()}`;
+  getCacheKey(title, artist, album, durationSec = 0) {
+    const durKey = durationSec > 0 ? Math.round(durationSec) : '';
+    const raw = `${(title || '').toLowerCase().trim()}___${(artist || '').toLowerCase().trim()}___${(album || '').toLowerCase().trim()}___${durKey}`;
     return crypto.createHash('md5').update(raw).digest('hex');
   }
 
-  clearCache(title, artist, album = '') {
-    const key = this.getCacheKey(title, artist, album);
+  clearCache(title, artist, album = '', durationSec = 0) {
+    const key = this.getCacheKey(title, artist, album, durationSec);
     this.memoryCache.delete(key);
   }
 
@@ -216,9 +238,9 @@ class CoverService {
     return meta;
   }
 
-  async fetchTrackMetadata(title, artist, album = '') {
+  async fetchTrackMetadata(title, artist, album = '', durationSec = 0) {
     if (!title || !artist) return null;
-    const cacheKey = this.getCacheKey(title, artist, album);
+    const cacheKey = this.getCacheKey(title, artist, album, durationSec);
 
     if (this.memoryCache.has(cacheKey)) {
       const cached = this.memoryCache.get(cacheKey);
@@ -290,7 +312,7 @@ class CoverService {
       });
 
       if (validCandidates.length > 0) {
-        validCandidates.sort((a, b) => scoreTrackCandidate(b, title, artist, album) - scoreTrackCandidate(a, title, artist, album));
+        validCandidates.sort((a, b) => scoreTrackCandidate(b, title, artist, album, durationSec) - scoreTrackCandidate(a, title, artist, album, durationSec));
         const winner = validCandidates[0];
 
         // Find best candidate with coverUrl (prioritizing highest-scoring candidate with an image)
@@ -370,8 +392,8 @@ class CoverService {
     return finalized;
   }
 
-  async fetchCoverUrl(title, artist, album = '') {
-    const meta = await this.fetchTrackMetadata(title, artist, album);
+  async fetchCoverUrl(title, artist, album = '', durationSec = 0) {
+    const meta = await this.fetchTrackMetadata(title, artist, album, durationSec);
     return meta ? meta.coverUrl : null;
   }
 }

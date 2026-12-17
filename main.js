@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session, desktopCapturer } = require('electron');
 
 if (process.platform === 'win32') {
   try {
@@ -31,6 +31,7 @@ if (process.platform === 'win32') {
 
 const path = require('path');
 const { ConfigStore } = require('./services/config-store');
+const { UpdaterService } = require('./services/updater-service');
 const { LyricsService } = require('./services/lyrics-service');
 const { LyricsEnricher } = require('./services/lyrics-enricher');
 const { MediaWatcher } = require('./services/media-watcher');
@@ -80,13 +81,15 @@ function applyNativeBlur(window, opacityPercent = 90) {
   }
 }
 
+const isFirstTimeFlag = process.argv.includes('--first-time') || process.env.npm_config_first_time === 'true';
+
 function createWindow() {
-  const bounds = configStore.get('bounds', { width: 440, height: 620 });
+  const bounds = configStore.get('bounds', { width: 480, height: 560 });
   const alwaysOnTop = configStore.get('alwaysOnTop', true);
 
   mainWindow = new BrowserWindow({
-    width: bounds.width || 440,
-    height: bounds.height || 620,
+    width: isFirstTimeFlag ? 480 : (bounds.width || 480),
+    height: isFirstTimeFlag ? 560 : (bounds.height || 560),
     minWidth: 280,
     minHeight: 320,
 
@@ -201,9 +204,61 @@ async function handleTrackChange(track, retryCount = 0) {
   console.log(`[MediaWatcher] Track changed to: ${track.title} by ${initialArtist} (req #${requestId})`);
 
   try {
+    const durationSec = track.durationMs ? track.durationMs / 1000 : 0;
     let metadata = null;
-    const metadataPromise = coverService.fetchTrackMetadata(track.title, initialArtist, track.album);
-    metadataPromise.then((meta) => {
+    let initialLyricsDelivered = false;
+    let deliveredProviderUrl = null;
+
+    const deliverEnrichedLyrics = async (lyricsData, fullArtist, albumName, coverUrl, isExplicit) => {
+      const enabledLanguages = configStore.get('enabledTranslateLanguages', [
+        'en', 'ja', 'ko', 'zh', 'ru', 'es', 'fr', 'de', 'pt', 'it', 'id', 'el', 'hi', 'ar'
+      ]);
+
+      const enriched = await lyricsEnricher.enrichLyrics(
+        track.title,
+        fullArtist || track.artist,
+        lyricsData,
+        targetLang,
+        (translationUpdate) => {
+          if (normalizeTrackKey(currentTrackKey) === normalizeTrackKey(translationUpdate.trackKey)) {
+            if (lastEnrichedLyrics) {
+              lastEnrichedLyrics.isTranslating = false;
+              translationUpdate.lines.forEach((t, i) => {
+                if (lastEnrichedLyrics.lines[i]) {
+                  lastEnrichedLyrics.lines[i].translation = t.translation;
+                }
+              });
+            }
+            if (mainWindow && mainWindow.webContents) {
+              mainWindow.webContents.send('lyrics-translation-updated', translationUpdate);
+            }
+          }
+        },
+        enabledLanguages
+      );
+
+      // Re-check request ID after async enrichment
+      if (signal.aborted || requestId !== trackChangeCounter) {
+        console.log(`[MediaWatcher] Discarding stale enrichment for req #${requestId}`);
+        return;
+      }
+
+      enriched.coverUrl = coverUrl;
+      enriched.isExplicit = isExplicit;
+      enriched.album = albumName || enriched.album || '';
+      enriched.artist = fullArtist;
+      if (enriched.lines && enriched.lines.some(l => l.translation && l.translation.trim().length > 0)) {
+        enriched.isTranslating = false;
+      }
+      lastEnrichedLyrics = enriched;
+
+      if (mainWindow && mainWindow.webContents && requestId === trackChangeCounter) {
+        mainWindow.webContents.send('lyrics-loaded', enriched);
+      }
+    };
+
+    const metadataPromise = coverService.fetchTrackMetadata(track.title, initialArtist, track.album, durationSec);
+    metadataPromise.then(async (meta) => {
       metadata = meta;
       if (signal.aborted || requestId !== trackChangeCounter || !meta) return;
       if (lastPlaybackState && normalizeTrackKey(lastPlaybackState.title, lastPlaybackState.artist) === trackKey) {
@@ -229,13 +284,39 @@ async function handleTrackChange(track, retryCount = 0) {
           durationMs: track.durationMs || 0
         });
       }
+
+      // If metadata resolved a more complete artist credit (e.g., duet/featured artist) after initial lyrics delivery,
+      // re-query LRCLIB with the enriched artist so variant-specific lyrics replace any solo-tagged mismatch.
+      if (initialLyricsDelivered && meta.artist && meta.artist.toLowerCase() !== initialArtist.toLowerCase()) {
+        const betterLyrics = await lyricsService.fetchLyrics({
+          title: track.title,
+          artist: meta.artist,
+          album: meta.album || track.album,
+          durationSec,
+          signal
+        });
+        if (signal.aborted || requestId !== trackChangeCounter) return;
+        const betterUrl = (betterLyrics && betterLyrics.provider && betterLyrics.provider.url) || null;
+        if (betterLyrics && betterUrl !== deliveredProviderUrl && (betterLyrics.synced || !currentRawLyrics || !currentRawLyrics.synced)) {
+          console.log(`[MediaWatcher] Updating lyrics using enriched artist "${meta.artist}" for: ${track.title}`);
+          currentRawLyrics = betterLyrics;
+          deliveredProviderUrl = betterUrl;
+          await deliverEnrichedLyrics(
+            betterLyrics,
+            meta.artist,
+            meta.album || track.album || '',
+            meta.coverUrl || null,
+            Boolean(meta.isExplicit)
+          );
+        }
+      }
     }).catch(() => {});
 
     const lyricsPromise = lyricsService.fetchLyrics({
       title: track.title,
       artist: initialArtist,
       album: track.album,
-      durationSec: track.durationMs ? track.durationMs / 1000 : 0,
+      durationSec,
       signal
     });
 
@@ -248,6 +329,24 @@ async function handleTrackChange(track, retryCount = 0) {
       return;
     }
 
+    // If metadata already resolved an enriched artist (e.g. duet/featured artist), re-fetch with the full artist
+    if (metadata && metadata.artist && metadata.artist.toLowerCase() !== initialArtist.toLowerCase()) {
+      const betterLyrics = await lyricsService.fetchLyrics({
+        title: track.title,
+        artist: metadata.artist,
+        album: metadata.album || track.album,
+        durationSec,
+        signal
+      });
+      if (signal.aborted || requestId !== trackChangeCounter) {
+        console.log(`[MediaWatcher] Discarding stale lyrics fetch for req #${requestId}`);
+        return;
+      }
+      if (betterLyrics && (betterLyrics.synced || !rawLyrics || !rawLyrics.synced)) {
+        rawLyrics = betterLyrics;
+      }
+    }
+
     // If lyrics were not found on initial pass (e.g. track.album was empty on startup / mid-song),
     // wait for metadata to see if Deezer/iTunes resolved a valid album title to retry!
     if (!rawLyrics) {
@@ -257,13 +356,15 @@ async function handleTrackChange(track, retryCount = 0) {
         return;
       }
       const albumName = (metadata && metadata.album) ? metadata.album : '';
-      if (albumName && albumName.toLowerCase() !== (track.album || '').toLowerCase()) {
-        console.log(`[MediaWatcher] Re-trying lyrics with resolved album "${albumName}" for: ${track.title}`);
+      const resolvedArtist = (metadata && metadata.artist) || initialArtist;
+      if ((albumName && albumName.toLowerCase() !== (track.album || '').toLowerCase()) ||
+          resolvedArtist.toLowerCase() !== initialArtist.toLowerCase()) {
+        console.log(`[MediaWatcher] Re-trying lyrics with resolved metadata ("${resolvedArtist}" / "${albumName}") for: ${track.title}`);
         rawLyrics = await lyricsService.fetchLyrics({
           title: track.title,
-          artist: (metadata && metadata.artist) || initialArtist,
+          artist: resolvedArtist,
           album: albumName,
-          durationSec: track.durationMs ? track.durationMs / 1000 : 0,
+          durationSec,
           signal
         });
         if (signal.aborted || requestId !== trackChangeCounter) {
@@ -275,7 +376,7 @@ async function handleTrackChange(track, retryCount = 0) {
 
     // Check synchronous cache for instant cover art if already known
     if (!metadata && coverService.memoryCache) {
-      const cached = coverService.memoryCache.get(coverService.getCacheKey(track.title, initialArtist, track.album));
+      const cached = coverService.memoryCache.get(coverService.getCacheKey(track.title, initialArtist, track.album, durationSec));
       if (cached) metadata = typeof cached === 'string' ? { coverUrl: cached } : cached;
     }
 
@@ -338,51 +439,9 @@ async function handleTrackChange(track, retryCount = 0) {
       return;
     }
 
-    const enabledLanguages = configStore.get('enabledTranslateLanguages', [
-      'en', 'ja', 'ko', 'zh', 'ru', 'es', 'fr', 'de', 'pt', 'it', 'id', 'el', 'hi', 'ar'
-    ]);
-
-    const enriched = await lyricsEnricher.enrichLyrics(
-      track.title,
-      track.artist,
-      rawLyrics,
-      targetLang,
-      (translationUpdate) => {
-        if (normalizeTrackKey(currentTrackKey) === normalizeTrackKey(translationUpdate.trackKey)) {
-          if (lastEnrichedLyrics) {
-            lastEnrichedLyrics.isTranslating = false;
-            translationUpdate.lines.forEach((t, i) => {
-              if (lastEnrichedLyrics.lines[i]) {
-                lastEnrichedLyrics.lines[i].translation = t.translation;
-              }
-            });
-          }
-          if (mainWindow && mainWindow.webContents) {
-            mainWindow.webContents.send('lyrics-translation-updated', translationUpdate);
-          }
-        }
-      },
-      enabledLanguages
-    );
-
-    // Re-check request ID after async enrichment
-    if (requestId !== trackChangeCounter) {
-      console.log(`[MediaWatcher] Discarding stale enrichment for req #${requestId}`);
-      return;
-    }
-
-    enriched.coverUrl = coverUrl;
-    enriched.isExplicit = isExplicit;
-    enriched.album = albumName || enriched.album || '';
-    enriched.artist = fullArtist;
-    if (enriched.lines && enriched.lines.some(l => l.translation && l.translation.trim().length > 0)) {
-      enriched.isTranslating = false;
-    }
-    lastEnrichedLyrics = enriched;
-
-    if (mainWindow && mainWindow.webContents && requestId === trackChangeCounter) {
-      mainWindow.webContents.send('lyrics-loaded', enriched);
-    }
+    deliveredProviderUrl = (rawLyrics && rawLyrics.provider && rawLyrics.provider.url) || null;
+    initialLyricsDelivered = true;
+    await deliverEnrichedLyrics(rawLyrics, fullArtist, albumName, coverUrl, isExplicit);
   } catch (err) {
     console.error('Error processing lyrics for track:', err);
     // Never leave the UI indefinitely stuck in "Loading lyrics..." on error
@@ -404,6 +463,16 @@ async function handleTrackChange(track, retryCount = 0) {
 
 
 app.whenReady().then(async () => {
+  // Grant system audio loopback for real-time visualizer scrubber
+  if (session && session.defaultSession && session.defaultSession.setDisplayMediaRequestHandler) {
+    session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+      desktopCapturer.getSources({ types: ['screen'] }).then((sources) => {
+        callback({ video: sources[0], audio: 'loopback' });
+      }).catch(() => {
+        callback({});
+      });
+    });
+  }
   await lyricsEnricher.init();
   createWindow();
 
@@ -483,9 +552,19 @@ app.whenReady().then(async () => {
 
 // IPC Handlers
 ipcMain.handle('get-current-state', () => {
+  const appVersion = app.getVersion();
+  if (isFirstTimeFlag) {
+    return {
+      playbackState: lastPlaybackState,
+      lyrics: null,
+      appVersion,
+      config: { ...configStore.data, hasSeenOnboarding: false, scrubberStyle: 'line', theme: 'theme-nordic-frost' }
+    };
+  }
   return {
     playbackState: lastPlaybackState,
     lyrics: lastEnrichedLyrics,
+    appVersion,
     config: configStore.data
   };
 });
@@ -612,6 +691,32 @@ ipcMain.handle('clear-cache', async () => {
 
 
 
+
+const updaterService = new UpdaterService();
+
+ipcMain.handle('check-for-updates', async () => {
+  try {
+    return await updaterService.checkForUpdates(app.getVersion());
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
+ipcMain.handle('download-and-install-update', async (_event, { downloadUrl, assetName }) => {
+  try {
+    const destPath = path.join(app.getPath('temp'), assetName || 'LyricsFloat-Update.exe');
+    await updaterService.downloadUpdate(downloadUrl, destPath, (progress) => {
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('update-download-progress', progress);
+      }
+    });
+    await shell.openPath(destPath);
+    setTimeout(() => app.quit(), 600);
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
 
 app.on('window-all-closed', () => {
   mediaWatcher.stop();

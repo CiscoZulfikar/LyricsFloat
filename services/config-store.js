@@ -18,7 +18,10 @@ class ConfigStore {
       subtextFontSize: 11,
       albumArtTint: true,
       lyricsAlignment: 'center',
-      bounds: { x: null, y: null, width: 440, height: 620 }
+      scrubberStyle: 'line',
+      bounds: { x: null, y: null, width: 480, height: 560 },
+      hasSeenOnboarding: false,
+      lastSeenVersion: null
     };
 
 
@@ -30,9 +33,17 @@ class ConfigStore {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, 'utf8');
         const parsed = JSON.parse(raw);
+        const needsMigration = Object.keys(this.data).some(k => parsed[k] === undefined);
         this.data = { ...this.data, ...parsed };
+        if (parsed.hasSeenOnboarding === undefined) {
+          // Existing user upgrading from an earlier version that didn't track hasSeenOnboarding
+          this.data.hasSeenOnboarding = true;
+        }
         if (Array.isArray(this.data.enabledTranslateLanguages) && !this.data.enabledTranslateLanguages.includes('en')) {
           this.data.enabledTranslateLanguages.push('en');
+        }
+        if (needsMigration) {
+          this.save();
         }
       }
     } catch (e) {

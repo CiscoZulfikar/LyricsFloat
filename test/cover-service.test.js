@@ -89,6 +89,15 @@ async function runTests() {
   assert(metaOpenArms.coverUrl, 'Expected non-null coverUrl for Open Arms on SOS');
   console.log('✓ Open Arms correctly resolved album "SOS" and artist "SZA, Travis Scott":', metaOpenArms.coverUrl);
 
+  // Test 10: Duration-based disambiguation between solo (235s) and duet (246s) variants of the same track/album
+  const metaMJduet = await service.fetchTrackMetadata('Love Never Felt So Good', 'Michael Jackson', 'XSCAPE', 246);
+  assert(metaMJduet, 'Expected metadata for Love Never Felt So Good (duet)');
+  assert.strictEqual(metaMJduet.artist, 'Michael Jackson, Justin Timberlake', `Expected duet artist "Michael Jackson, Justin Timberlake", got "${metaMJduet.artist}"`);
+  const metaMJsolo = await service.fetchTrackMetadata('Love Never Felt So Good', 'Michael Jackson', 'XSCAPE', 235);
+  assert(metaMJsolo, 'Expected metadata for Love Never Felt So Good (solo)');
+  assert.strictEqual(metaMJsolo.artist, 'Michael Jackson', `Expected solo artist "Michael Jackson", got "${metaMJsolo.artist}"`);
+  console.log('✓ Duration-based disambiguation resolved duet (246s) vs solo (235s) variants');
+
   console.log('All CoverService tests passed successfully!');
 }
 
