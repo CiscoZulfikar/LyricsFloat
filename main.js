@@ -34,6 +34,7 @@ if (process.platform === 'win32') {
 }
 
 const path = require('path');
+const { execSync } = require('child_process');
 const { ConfigStore } = require('./services/config-store');
 const { UpdaterService } = require('./services/updater-service');
 const { LyricsService } = require('./services/lyrics-service');
@@ -697,15 +698,46 @@ app.whenReady().then(async () => {
   mediaWatcher.start();
 });
 
+function getDisplayVersion() {
+  const baseVersion = app.getVersion();
+  if (app.isPackaged) {
+    return baseVersion;
+  }
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  const stamp = `${yy}${mm}${dd}${hh}${min}`;
+
+  let meta = '';
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (hash) {
+      const isDirty = execSync('git status --porcelain', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().length > 0;
+      meta = `+${hash}${isDirty ? '.dirty' : ''}`;
+    }
+  } catch (_err) {
+    // Git unavailable or not inside a repository
+  }
+
+  return `${baseVersion}-dev.${stamp}${meta}`;
+}
+
+const startupDisplayVersion = getDisplayVersion();
+
 // IPC Handlers
 ipcMain.handle('get-current-state', () => {
   const appVersion = app.getVersion();
+  const displayVersion = startupDisplayVersion;
   const platform = process.platform;
   if (isFirstTimeFlag) {
     return {
       playbackState: lastPlaybackState,
       lyrics: null,
       appVersion,
+      displayVersion,
       platform,
       config: { ...configStore.data, hasSeenOnboarding: false, scrubberStyle: 'line', theme: 'theme-nordic-frost' }
     };
@@ -714,6 +746,7 @@ ipcMain.handle('get-current-state', () => {
     playbackState: lastPlaybackState,
     lyrics: lastEnrichedLyrics,
     appVersion,
+    displayVersion,
     platform,
     config: configStore.data
   };
@@ -936,6 +969,10 @@ ipcMain.handle('download-and-install-update', async (_event, { downloadUrl, asse
   } catch (err) {
     return { success: false, error: err.message };
   }
+});
+
+app.on('before-quit', () => {
+  mediaWatcher.stop();
 });
 
 app.on('window-all-closed', () => {
