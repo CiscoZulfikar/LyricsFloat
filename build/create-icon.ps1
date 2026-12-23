@@ -6,7 +6,7 @@ function New-AppIcon {
         [string]$IcoPath = "build/icon.ico"
     )
 
-    $sizes = @(256, 128, 64, 48, 32, 16)
+    $sizes = @(512, 256, 128, 64, 48, 32, 16)
     $bitmaps = @()
 
     foreach ($size in $sizes) {
@@ -122,23 +122,24 @@ function New-AppIcon {
         $bitmaps += $bmp
     }
 
-    # Save 256x256 PNG
+    # Save 512x512 PNG
     $bitmaps[0].Save($PngPath, [System.Drawing.Imaging.ImageFormat]::Png)
     Write-Output "Successfully saved PNG to $PngPath"
 
-    # Save multi-res Windows .ico file
-    $fs = [System.IO.File]::OpenWrite($IcoPath)
+    # Save multi-res Windows .ico file (ICO entries max out at 256x256)
+    $icoBitmaps = $bitmaps | Where-Object { $_.Width -le 256 }
+    $fs = [System.IO.File]::Create($IcoPath)
     $bw = [System.IO.BinaryWriter]::new($fs)
 
     # ICONDIR header (6 bytes)
     $bw.Write([UInt16]0) # Reserved
     $bw.Write([UInt16]1) # Type 1 = ICO
-    $bw.Write([UInt16]$sizes.Count) # Count of images
+    $bw.Write([UInt16]$icoBitmaps.Count) # Count of images
 
-    $offset = 6 + (16 * $sizes.Count)
+    $offset = 6 + (16 * $icoBitmaps.Count)
     $pngStreams = @()
 
-    foreach ($bmp in $bitmaps) {
+    foreach ($bmp in $icoBitmaps) {
         $ms = [System.IO.MemoryStream]::new()
         $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
         $bytes = $ms.ToArray()
