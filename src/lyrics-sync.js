@@ -29,6 +29,11 @@ class LyricsSyncEngine {
     this.activeIndex = -1;
     this.lastPositionMs = 0;
     this.durationMs = 0;
+    this.offsetMs = 0;
+    this.lineOffsets = {};
+    this.onLineOffsetChange = null;
+    this.forceSyncOnce = false;
+    this.onActiveLineChange = null;
     this.lastStateTime = Date.now();
     this.isPlaying = false;
     this.animationFrameId = null;
@@ -264,6 +269,10 @@ class LyricsSyncEngine {
 
     const fragment = document.createDocumentFragment();
     this.lines.forEach((line, idx) => {
+      line.baseTimeMs = (typeof line.baseTimeMs === 'number') ? line.baseTimeMs : (line.timeMs || 0);
+      const lineOffset = (this.lineOffsets && typeof this.lineOffsets[idx] === 'number') ? this.lineOffsets[idx] : 0;
+      line.timeMs = Math.max(0, line.baseTimeMs + lineOffset);
+
       const lineDiv = document.createElement('div');
       lineDiv.className = 'lyric-line';
       lineDiv.dataset.index = idx;
@@ -281,6 +290,75 @@ class LyricsSyncEngine {
         lineDiv.appendChild(dotsDiv);
         fragment.appendChild(lineDiv);
         return;
+      }
+
+      // Per-line timing offset control (visible on hover or when non-zero)
+      if (typeof document !== 'undefined' && lineDiv.appendChild) {
+        const pill = document.createElement('div');
+        pill.className = `line-offset-pill${lineOffset !== 0 ? ' has-offset' : ''}`;
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'line-offset-btn';
+        minusBtn.textContent = '−';
+        minusBtn.title = 'Delay this line 0.1s';
+        const valSpan = document.createElement('span');
+        valSpan.className = 'line-offset-value';
+        valSpan.textContent = this.formatOffsetLabel(lineOffset);
+        valSpan.title = 'Reset line offset';
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'line-offset-btn';
+        plusBtn.textContent = '+';
+        plusBtn.title = 'Advance this line 0.1s';
+
+        const applyDelta = (delta) => {
+          // Pause auto-scroll while user is actively nudging this line's offset
+          this.isUserScrolling = true;
+          clearTimeout(this.scrollTimeout);
+          this.scrollTimeout = setTimeout(() => {
+            this.isUserScrolling = false;
+            this.notifyScrollDrift();
+            if (this.activeIndex >= 0) {
+              this.scrollToIndex(this.activeIndex, false);
+            } else {
+              this.targetScrollTop = 0;
+            }
+          }, 2500);
+
+          const current = (this.lineOffsets && typeof this.lineOffsets[idx] === 'number') ? this.lineOffsets[idx] : 0;
+          const updated = this.setLineOffset(idx, current + delta, true);
+          this.notifyScrollDrift();
+          if (typeof this.onLineOffsetChange === 'function') {
+            this.onLineOffsetChange(idx, updated);
+          }
+        };
+
+        if (minusBtn.addEventListener) {
+          minusBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyDelta(-100);
+          });
+        }
+        if (plusBtn.addEventListener) {
+          plusBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyDelta(100);
+          });
+        }
+        if (valSpan.addEventListener) {
+          valSpan.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const current = (this.lineOffsets && typeof this.lineOffsets[idx] === 'number') ? this.lineOffsets[idx] : 0;
+            if (current !== 0) {
+              applyDelta(-current);
+            }
+          });
+        }
+
+        pill.appendChild(minusBtn);
+        pill.appendChild(valSpan);
+        pill.appendChild(plusBtn);
+        lineDiv.appendChild(pill);
       }
 
       // 1. Dominant Original Lyric
@@ -461,7 +539,7 @@ class LyricsSyncEngine {
           this.onTimeUpdate(currentMs);
         }
         if (this.lines.length > 0) {
-          this.syncPosition(currentMs);
+          this.syncPosition(currentMs + this.offsetMs);
         }
         this.smoothScrollStep();
       }
@@ -481,6 +559,158 @@ class LyricsSyncEngine {
     }
   }
 
+  formatOffsetLabel(offsetMs) {
+    const sec = (offsetMs || 0) / 1000;
+    const sign = sec > 0 ? '+' : '';
+    return `${sign}${sec.toFixed(1)}s`;
+  }
+
+  setLineOffsets(offsetMap, forceSync = true) {
+    this.lineOffsets = (offsetMap && typeof offsetMap === 'object') ? { ...offsetMap } : {};
+    if (Array.isArray(this.lines)) {
+      this.lines.forEach((line, idx) => {
+        if (!line) return;
+        const base = (typeof line.baseTimeMs === 'number') ? line.baseTimeMs : (line.timeMs || 0);
+        line.baseTimeMs = base;
+        const off = (typeof this.lineOffsets[idx] === 'number') ? this.lineOffsets[idx] : 0;
+        line.timeMs = Math.max(0, base + off);
+        this.updateLineOffsetDom(idx, off, line.timeMs);
+      });
+    }
+    if (forceSync) {
+      this.forceSyncOnce = true;
+      if (this.lines.length > 0 && !this.isScrubbing) {
+        let currentMs = this.lastPositionMs;
+        if (this.isPlaying) {
+          currentMs += (Date.now() - this.lastStateTime);
+        }
+        this.syncPosition(currentMs + this.offsetMs);
+      }
+    }
+  }
+
+  setLineOffset(index, offsetMs, forceSync = true) {
+    const idx = Number(index);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= this.lines.length) return 0;
+    const line = this.lines[idx];
+    const base = (typeof line.baseTimeMs === 'number') ? line.baseTimeMs : (line.timeMs || 0);
+    line.baseTimeMs = base;
+
+    const parsed = Number(offsetMs);
+    let targetOffset = Number.isFinite(parsed)
+      ? Math.max(-5000, Math.min(5000, Math.round(parsed / 100) * 100))
+      : 0;
+
+    // Prevent collisions with neighboring lines (keep at least a 100ms gap)
+    const minTimeMs = idx > 0 ? (this.lines[idx - 1].timeMs || 0) + 100 : 0;
+    const maxTimeMs = idx < this.lines.length - 1 ? (this.lines[idx + 1].timeMs || 0) - 100 : Infinity;
+    let effectiveTimeMs = Math.max(0, base + targetOffset);
+    if (minTimeMs <= maxTimeMs) {
+      effectiveTimeMs = Math.max(minTimeMs, Math.min(maxTimeMs, effectiveTimeMs));
+      targetOffset = Math.round((effectiveTimeMs - base) / 100) * 100;
+      effectiveTimeMs = Math.max(0, base + targetOffset);
+    }
+
+    if (targetOffset === 0) {
+      delete this.lineOffsets[idx];
+    } else {
+      this.lineOffsets[idx] = targetOffset;
+    }
+
+    line.timeMs = effectiveTimeMs;
+    this.updateLineOffsetDom(idx, targetOffset, line.timeMs);
+
+    if (forceSync && !this.isScrubbing) {
+      this.forceSyncOnce = true;
+      let currentMs = this.lastPositionMs;
+      if (this.isPlaying) {
+        currentMs += (Date.now() - this.lastStateTime);
+      }
+      this.syncPosition(currentMs + this.offsetMs);
+    }
+    return targetOffset;
+  }
+
+  updateLineOffsetDom(idx, offsetMs, effectiveTimeMs) {
+    if (!this.container || !this.container.querySelector) return;
+    const lineDiv = this.container.querySelector(`.lyric-line[data-index="${idx}"]`);
+    if (!lineDiv) return;
+    if (lineDiv.dataset) {
+      lineDiv.dataset.timeMs = effectiveTimeMs;
+    }
+    const pill = lineDiv.querySelector ? lineDiv.querySelector('.line-offset-pill') : null;
+    if (pill) {
+      if (pill.classList && pill.classList.toggle) {
+        pill.classList.toggle('has-offset', offsetMs !== 0);
+      }
+      const val = pill.querySelector ? pill.querySelector('.line-offset-value') : null;
+      if (val) val.textContent = this.formatOffsetLabel(offsetMs);
+    }
+  }
+
+  setOffsetMs(offsetMs, forceSync = true) {
+    const parsed = Number(offsetMs);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(-5000, Math.min(5000, Math.round(parsed / 100) * 100))
+      : 0;
+    this.offsetMs = clamped;
+    if (forceSync) {
+      this.forceSyncOnce = true;
+      if (this.lines.length > 0 && !this.isScrubbing) {
+        let currentMs = this.lastPositionMs;
+        if (this.isPlaying) {
+          currentMs += (Date.now() - this.lastStateTime);
+        }
+        this.syncPosition(currentMs + this.offsetMs);
+      }
+    }
+    return this.offsetMs;
+  }
+
+  getCurrentEstimatedMs() {
+    let currentMs = this.lastPositionMs || 0;
+    if (this.isPlaying) {
+      currentMs += (Date.now() - this.lastStateTime);
+    }
+    return currentMs;
+  }
+
+  getActiveLineData() {
+    if (this.activeIndex < 0 || this.activeIndex >= this.lines.length) {
+      return null;
+    }
+    const currentLine = this.lines[this.activeIndex];
+    const currentLineTimeMs = typeof currentLine.timeMs === 'number' ? currentLine.timeMs : 0;
+    let nextTimeMs = null;
+    for (let i = this.activeIndex + 1; i < this.lines.length; i++) {
+      const candidate = this.lines[i];
+      if (candidate && typeof candidate.timeMs === 'number' && candidate.timeMs > currentLineTimeMs) {
+        nextTimeMs = candidate.timeMs;
+        break;
+      }
+    }
+    if (nextTimeMs === null && this.durationMs > currentLineTimeMs) {
+      nextTimeMs = this.durationMs;
+    }
+
+    const currentAdjustedMs = this.getCurrentEstimatedMs() + (this.offsetMs || 0);
+    const durationMs = nextTimeMs !== null ? Math.max(0, nextTimeMs - currentLineTimeMs) : null;
+    const remainingMs = nextTimeMs !== null ? Math.max(0, nextTimeMs - currentAdjustedMs) : null;
+
+    return {
+      index: this.activeIndex,
+      line: currentLine,
+      durationMs,
+      remainingMs
+    };
+  }
+
+  notifyActiveLineChange() {
+    if (typeof this.onActiveLineChange === 'function') {
+      this.onActiveLineChange(this.getActiveLineData());
+    }
+  }
+
   scrubTo(targetMs) {
     this.isScrubbing = true;
     this.isUserScrolling = false;
@@ -490,12 +720,14 @@ class LyricsSyncEngine {
 
     if (this.lines.length === 0) return;
 
+    const adjustedTargetMs = targetMs + this.offsetMs;
     let targetIndex = -1;
+    let bestTimeMs = -1;
     for (let i = 0; i < this.lines.length; i++) {
-      if (targetMs >= this.lines[i].timeMs) {
+      const t = this.lines[i].timeMs;
+      if (adjustedTargetMs >= t && t >= bestTimeMs) {
+        bestTimeMs = t;
         targetIndex = i;
-      } else {
-        break;
       }
     }
 
@@ -516,6 +748,7 @@ class LyricsSyncEngine {
           this.container.scrollTop = 0;
         }
       }
+      this.notifyActiveLineChange();
       if (this.onScrollDrift) this.onScrollDrift(true, 'down');
     }
 
@@ -534,19 +767,23 @@ class LyricsSyncEngine {
   syncPosition(currentMs) {
     if (this.isScrubbing || this.lines.length === 0) return;
 
-    // Find the current active line based on timestamp
+    // Find the current active line based on timestamp (scan all lines to support per-line offsets)
     let targetIndex = -1;
+    let bestTimeMs = -1;
     for (let i = 0; i < this.lines.length; i++) {
-      if (currentMs >= this.lines[i].timeMs) {
+      const t = this.lines[i].timeMs;
+      if (currentMs >= t && t >= bestTimeMs) {
+        bestTimeMs = t;
         targetIndex = i;
-      } else {
-        break;
       }
     }
 
     // Anti-flapping hysteresis:
     // If targetIndex is behind activeIndex, only regress if currentMs is well before the current line's timestamp
-    if (this.activeIndex >= 0 && this.activeIndex < this.lines.length && targetIndex < this.activeIndex) {
+    // (bypassed once right after a manual timing offset adjustment).
+    const skipHysteresis = this.forceSyncOnce;
+    this.forceSyncOnce = false;
+    if (!skipHysteresis && this.activeIndex >= 0 && this.activeIndex < this.lines.length && targetIndex < this.activeIndex) {
       const activeLineTime = this.lines[this.activeIndex].timeMs;
       if (currentMs >= activeLineTime - 1200) {
         // Retain current line, do not flap backwards
@@ -563,6 +800,7 @@ class LyricsSyncEngine {
           const current = this.container.querySelector(`.lyric-line[data-index="${targetIndex}"]`);
           if (current) current.classList.add('active');
         }
+        this.notifyActiveLineChange();
         this.notifyScrollDrift();
         return;
       }
@@ -600,6 +838,7 @@ class LyricsSyncEngine {
     } else {
       this.targetScrollTop = 0;
     }
+    this.notifyActiveLineChange();
   }
 
   scrollToIndex(index, immediate = false) {
