@@ -4,6 +4,27 @@ All notable changes to LyricsFloat will be documented in this file.
 
 ---
 
+## Version 1.3
+
+### [1.3.0] - 2026-12-21 (`261221`)
+
+#### ✨ What's New
+- **Compact Bar Mode:** A slim `58px` floating pill (resizable down to `56px`) with a dark translucent backdrop and subtle album-art tint. Shows original lyrics with optional pronunciation and translation, smooth scrolling for long lines, hover artwork peek for title/artist/album, hover controls, a flush bottom scrubber with live drag preview, and a matching pulsing status ring when loading or unavailable. Press `Esc` or double-click to expand back.
+- **Per-Track & Per-Line Sync Offset (`±0.1s`):** Adjust lyric timing earlier or later in `0.1s` steps (click the value to reset). Set an offset for the whole song in the `⋯` menu, or hover any individual line to nudge just that line.
+- **Active Media Player Switcher:** View active media apps (Spotify, Apple Music, YouTube Music, browsers, etc.) and switch or pin your preferred player right from the `⋯` menu.
+
+#### 🛠️ What's Been Modified
+- **Unified `⋯` Header Menu:** Grouped Pronunciation, Translation, Compact Bar, Always on Top, Sync Offset, Active Player, and Settings into one centered dropdown with cleaner spacing and a slim dark scrollbar, keeping the top bar uncluttered even at narrow widths.
+- **Cleaner Compact Bar Edges:** Disabled rectangular window backdrop blur in Compact Bar mode so rounded pill corners stay crisp.
+
+#### 🐛 Bug Fixes
+- **Window Mode Resync:** Fixed lyrics staying stuck at the top after switching from Compact Bar back to the normal window.
+- **Text Clipping & Spacing:** Fixed descenders (`y`, `g`, `j`, `p`, `q`) and 3-line lyrics getting clipped or unevenly spaced inside the compact bar.
+- **Scrubbing & Break Display:** Fixed faded text and accidental title flashes while scrubbing, and simplified instrumental breaks to show only `• • •`.
+- **Responsive Hover Controls:** Fixed Compact Bar buttons, artwork hover, and bottom scrubbing so they always respond reliably.
+
+---
+
 ## Version 1.2
 
 ### [1.2.4] - 2026-12-17 (`261217`)

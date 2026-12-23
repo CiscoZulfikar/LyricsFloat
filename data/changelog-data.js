@@ -6,15 +6,57 @@
 (function(root) {
   const CHANGELOG_DATA = [
   {
-    groupTitle: 'Version 1.2',
+    groupTitle: 'Version 1.3',
     isLatest: true,
     isExpanded: true,
     releases: [
       {
-        version: 'v1.2.4',
-        date: '261217',
+        version: 'v1.3.0',
+        date: '261221',
         isLatest: true,
         isExpanded: true,
+        sections: [
+          {
+            type: 'new',
+            title: "✨ What's New",
+            items: [
+              { title: "Compact Bar Mode", desc: "A slim <code>58px</code> floating pill (resizable down to <code>56px</code>) with a dark translucent backdrop and subtle album-art tint. Shows original lyrics with optional pronunciation and translation, smooth scrolling for long lines, hover artwork peek, hover controls, a flush bottom scrubber with live drag preview, and a pulsing status ring when loading or unavailable. Press <code>Esc</code> or double-click to expand back." },
+              { title: "Per-Track &amp; Per-Line Sync Offset (±0.1s)", desc: "Adjust lyric timing in <code>0.1s</code> steps (click the value to reset). Shift the whole song from the <code>⋯</code> menu, or hover any line to nudge just that line." },
+              { title: "Active Media Player Switcher", desc: "See active media apps (Spotify, Apple Music, YouTube Music, browsers, etc.) and switch or pin your preferred player from the <code>⋯</code> menu." }
+            ]
+          },
+          {
+            type: 'mod',
+            title: "🛠️ What's Been Modified",
+            items: [
+              { title: "Unified ⋯ Header Menu", desc: "Grouped Pronunciation, Translation, Compact Bar, Always on Top, Sync Offset, Active Player, and Settings into one centered dropdown with cleaner spacing and a slim dark scrollbar." },
+              { title: "Cleaner Compact Bar Edges", desc: "Removed rectangular backdrop blur in Compact Bar mode so rounded pill corners stay crisp." }
+            ]
+          },
+          {
+            type: 'fix',
+            title: "🐛 Bug Fixes",
+            items: [
+              { title: "Window Mode Resync", desc: "Fixed lyrics staying stuck at the top after switching from Compact Bar back to the normal window." },
+              { title: "Text Clipping &amp; Spacing", desc: "Fixed descenders (<code>y</code>, <code>g</code>, <code>j</code>, <code>p</code>, <code>q</code>) and 3-line lyrics getting clipped or unevenly spaced inside the compact bar." },
+              { title: "Scrubbing &amp; Break Display", desc: "Fixed faded text and title flashes while scrubbing, and simplified instrumental breaks to show only <code>• • •</code>." },
+              { title: "Responsive Hover Controls", desc: "Fixed Compact Bar buttons, artwork hover, and bottom scrubbing so they always respond reliably." }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    groupTitle: 'Version 1.2',
+    isLatest: false,
+    isExpanded: false,
+    releases: [
+      {
+        version: 'v1.2.4',
+        date: '261217',
+        isLatest: false,
+        isExpanded: false,
         sections: [
           {
             type: 'new',
