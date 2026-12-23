@@ -4,11 +4,13 @@
 
 <img src="build/icon.png" width="128" height="128" alt="LyricsFloat Logo" style="border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" />
 
-### Sleek Floating Synced Karaoke Lyrics & Spotify Miniplayer for Windows
+### Sleek Floating Synced Karaoke Lyrics & Media Miniplayer for Windows (and Beta macOS / Linux)
 
-**Real-time synchronized lyrics, automatic Romaji & Pinyin pronunciation, and multi-language translation wrapped in a native Windows 11 frosted acrylic floating glass window.**
+**Real-time synchronized lyrics, automatic Romaji & Pinyin pronunciation, and multi-language translation wrapped in a frosted floating glass window.**
 
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/CiscoZulfikar/LyricsFloat)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20(Stable)-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/CiscoZulfikar/LyricsFloat/releases)
+[![macOS](https://img.shields.io/badge/macOS-Beta-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/CiscoZulfikar/LyricsFloat/releases)
+[![Linux](https://img.shields.io/badge/Linux-Beta-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/CiscoZulfikar/LyricsFloat/releases)
 [![License](https://img.shields.io/badge/License-MIT-purple?style=for-the-badge)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-33.4.11-47848F?style=for-the-badge&logo=electron&logoColor=white)](https://electronjs.org)
 [![Author](https://img.shields.io/badge/Made%20by-ciszu-38bdf8?style=for-the-badge)](https://github.com/CiscoZulfikar)
@@ -40,20 +42,20 @@
 
 ---
 
-## 📥 How to Install Using the Installer
+## 📥 How to Install
 
-### Option A: Download Pre-built Release (Recommended)
+### Windows 10/11 (Stable `v1.3.0`)
 
 1. Go to the [**Releases Page**](https://github.com/CiscoZulfikar/LyricsFloat/releases).
-2. Download the latest installer:
-   - **`LyricsFloat Setup 1.2.3.exe`** (Standard Windows Installer Wizard)
-   - *or* **`LyricsFloat-1.2.3-Portable.exe`** (Standalone zero-install executable)
-3. Double-click **`LyricsFloat Setup 1.2.3.exe`** to launch the Setup Wizard.
+2. Download the latest Windows installer:
+   - **`LyricsFloat Setup 1.3.0.exe`** (Standard Windows Installer Wizard)
+   - *or* **`LyricsFloat-1.3.0-Portable.exe`** (Standalone zero-install executable)
+3. Double-click **`LyricsFloat Setup 1.3.0.exe`** to launch the Setup Wizard.
 
 > [!NOTE]
 > **Windows SmartScreen Notice:**
 > Because LyricsFloat is an open-source indie application without an expensive commercial code-signing certificate, Windows Defender SmartScreen might display a blue dialog stating *"Windows protected your PC"*.
-> 
+>
 > Simply click **"More info"** and then click **"Run anyway"** to proceed with installation.
 
 4. Follow the setup steps:
@@ -62,6 +64,19 @@
    - Click **Install**.
 5. Once installation finishes, check **"Launch LyricsFloat"** and click **Finish**!
 6. **Open Spotify**, play any track, and watch your floating lyrics sync up immediately!
+
+### macOS (Beta `v1.3.0-beta.*` Pre-release)
+1. Go to the [**Releases Page**](https://github.com/CiscoZulfikar/LyricsFloat/releases) and select the latest `v1.3.0-beta.*` pre-release.
+2. Download the `.dmg` matching your Mac (`arm64` for Apple Silicon or `x64` for Intel) and drag **LyricsFloat** to **Applications**.
+3. If macOS Gatekeeper blocks the unsigned beta build, run: `xattr -cr /Applications/LyricsFloat.app`
+4. Allow the Automation permission prompt when asked so LyricsFloat can read Spotify / Apple Music playback.
+
+### Linux (Beta `v1.3.0-beta.*` Pre-release — One-Command CLI Install)
+Install on Ubuntu/Debian (`.deb` via `apt`) or any Linux distro (universal `AppImage` + desktop entry):
+```bash
+curl -fsSL https://raw.githubusercontent.com/CiscoZulfikar/LyricsFloat/main/scripts/install-linux.sh | bash
+```
+Launch from terminal with `lyricsfloat` (or uninstall with `... | bash -s -- --uninstall`).
 
 ---
 
