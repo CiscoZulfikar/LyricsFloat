@@ -2803,44 +2803,54 @@ body.spotlight-active .spotlight-focus,
 
 .about-card {
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
+  flex-direction: column;
+  gap: 10px;
   padding: var(--space-md) 14px;
   background: var(--bg-card);
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-md);
 }
 
+.about-top-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.about-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
 .about-icon {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border-radius: 8px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
 
 .about-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.about-header-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  min-width: 0;
 }
 
 .about-app-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-main);
   letter-spacing: -0.2px;
+  line-height: 1.2;
 }
 
 .about-badge {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   padding: 2px 8px;
   white-space: nowrap;
@@ -2849,6 +2859,14 @@ body.spotlight-active .spotlight-focus,
   color: var(--accent-secondary);
   border: 1px solid rgba(56, 189, 248, 0.3);
   border-radius: 999px;
+}
+
+.about-build-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.3;
+  word-break: break-all;
 }
 
 .about-creator {

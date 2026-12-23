@@ -1535,11 +1535,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 4. Load Initial Configuration & Playback State
     const initialState = await window.lyricsFloatAPI.getCurrentState();
     if (initialState) {
-      const aboutBadge = document.querySelector('.about-badge');
-      if (aboutBadge && (initialState.platform === 'darwin' || initialState.platform === 'linux')) {
-        const osTag = initialState.platform === 'darwin' ? 'macOS (Beta)' : 'Linux (Beta)';
-        const ver = initialState.appVersion ? `v${initialState.appVersion}` : aboutBadge.textContent.trim();
-        aboutBadge.textContent = `${ver} • ${osTag}`;
+      const aboutBadge = document.getElementById('about-version-badge') || document.querySelector('.about-badge');
+      const aboutBuildMeta = document.getElementById('about-build-meta');
+      if (aboutBadge) {
+        const rawDisplay = initialState.displayVersion || initialState.appVersion || '';
+        const devSplit = rawDisplay.match(/^([^-]+)(-(.+))?$/);
+        const isDevBuild = Boolean(devSplit && devSplit[3] && /^dev\./i.test(devSplit[3]));
+
+        let badgeText = isDevBuild ? `v${devSplit[1]}` : (rawDisplay ? `v${rawDisplay}` : aboutBadge.textContent.trim());
+        if (initialState.platform === 'darwin' || initialState.platform === 'linux') {
+          const osTag = initialState.platform === 'darwin' ? 'macOS (Beta)' : 'Linux (Beta)';
+          badgeText = `${badgeText} • ${osTag}`;
+        }
+        aboutBadge.textContent = badgeText;
+        aboutBadge.title = rawDisplay ? `v${rawDisplay}` : badgeText;
+
+        if (aboutBuildMeta) {
+          if (isDevBuild) {
+            aboutBuildMeta.textContent = devSplit[3];
+            aboutBuildMeta.classList.remove('hidden');
+          } else {
+            aboutBuildMeta.textContent = '';
+            aboutBuildMeta.classList.add('hidden');
+          }
+        }
       }
 
       if (initialState.config) {
