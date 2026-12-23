@@ -13,6 +13,76 @@ const MARQUEE_CONFIG = {
   RETURN_DURATION: 220   // Duration in ms for smooth glide back to origin
 };
 
+function computeIslandScrollPlan(overflowPx, availableMs = null, startOffsetPx = 0) {
+  const overflow = Math.ceil(Number(overflowPx) || 0);
+  if (overflow <= 6) {
+    return {
+      shouldScroll: false,
+      distance: 0,
+      startOffsetPx: 0,
+      startHoldMs: 0,
+      scrollMs: 0,
+      endHoldMs: 0,
+      totalMs: 0,
+      startRatio: 0,
+      endRatio: 1
+    };
+  }
+
+  const distance = overflow + 10;
+  const clampedStart = Math.max(0, Math.min(distance, Number(startOffsetPx) || 0));
+  const remainingDistance = Math.max(0, distance - clampedStart);
+
+  if (remainingDistance <= 2) {
+    return {
+      shouldScroll: false,
+      distance,
+      startOffsetPx: distance,
+      startHoldMs: 0,
+      scrollMs: 0,
+      endHoldMs: 0,
+      totalMs: 0,
+      startRatio: 0,
+      endRatio: 1
+    };
+  }
+
+  const hasTimedBudget = typeof availableMs === 'number' && Number.isFinite(availableMs) && availableMs > 0;
+  let startHoldMs;
+  let endHoldMs;
+  let scrollMs;
+
+  if (hasTimedBudget) {
+    // Leave 140ms buffer before the next line swap so the tail of the line is always seen
+    const budgetMs = Math.max(450, availableMs - 140);
+    startHoldMs = clampedStart > 0 ? 0 : Math.min(600, Math.round(budgetMs * 0.14));
+    endHoldMs = Math.min(450, Math.round(budgetMs * 0.12));
+    const maxScrollMs = Math.max(250, budgetMs - startHoldMs - endHoldMs);
+    const naturalScrollMs = Math.round((remainingDistance / 38) * 1000);
+    scrollMs = Math.min(maxScrollMs, Math.max(300, naturalScrollMs));
+  } else {
+    startHoldMs = clampedStart > 0 ? 0 : 1000;
+    endHoldMs = 900;
+    scrollMs = Math.max(800, Math.min(9500, Math.round((remainingDistance / 36) * 1000)));
+  }
+
+  const totalMs = Math.max(300, startHoldMs + scrollMs + endHoldMs);
+  const startRatio = Math.min(0.45, Math.max(0, startHoldMs / totalMs));
+  const endRatio = Math.max(startRatio + 0.05, Math.min(0.99, (startHoldMs + scrollMs) / totalMs));
+
+  return {
+    shouldScroll: true,
+    distance,
+    startOffsetPx: clampedStart,
+    startHoldMs,
+    scrollMs,
+    endHoldMs,
+    totalMs,
+    startRatio,
+    endRatio
+  };
+}
+
 class MarqueeTrack {
   constructor(element, onNeedsLoop) {
     this.element = element;
@@ -440,8 +510,9 @@ class MarqueeManager {
 if (typeof window !== 'undefined') {
   window.MarqueeManager = MarqueeManager;
   window.MarqueeTrack = MarqueeTrack;
+  window.computeIslandScrollPlan = computeIslandScrollPlan;
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { MarqueeManager, MarqueeTrack, MARQUEE_CONFIG };
+  module.exports = { MarqueeManager, MarqueeTrack, MARQUEE_CONFIG, computeIslandScrollPlan };
 }

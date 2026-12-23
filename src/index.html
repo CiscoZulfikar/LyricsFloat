@@ -12,30 +12,123 @@
     <!-- Album Art Ambient Fluid Backdrop -->
     <div id="album-ambient-backdrop" class="album-ambient-backdrop"></div>
 
-    <!-- Top Drag Bar & Hover Controls -->
+    <!-- Compact Bar Mode -->
+    <div id="dynamic-island-bar" class="dynamic-island-bar">
+      <div class="island-cover-wrap">
+        <img id="island-cover-img" class="island-cover-img" src="" alt="" style="display: none;">
+        <div id="island-cover-fallback" class="island-cover-fallback">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z"/></svg>
+        </div>
+      </div>
+      <div class="island-lyrics">
+        <div class="island-lyric-track"><span id="island-status-ring" class="island-status-ring hidden"></span><div id="island-lyric-primary" class="island-lyric-primary">Waiting for media...</div></div>
+        <div class="island-lyric-track"><div id="island-lyric-romaji" class="island-lyric-romaji hidden"></div></div>
+        <div class="island-lyric-track"><div id="island-lyric-sub" class="island-lyric-sub hidden"></div></div>
+      </div>
+      <div class="island-controls">
+        <div class="island-controls-buttons">
+          <button id="btn-island-play-pause" class="btn-island-ctrl" title="Play/Pause">
+            <svg id="island-icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="island-icon-pause" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="display: none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+          <button id="btn-island-expand" class="btn-island-ctrl" title="Expand to full view">
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+          <button id="btn-island-close" class="btn-island-ctrl btn-close" title="Close">&times;</button>
+        </div>
+        <div id="island-time" class="island-time">0:00/0:00</div>
+      </div>
+      <div id="island-progress-wrap" class="island-progress-wrap style-line">
+        <div class="island-prog-track"></div>
+        <div id="island-prog-fill" class="island-prog-fill"></div>
+        <div class="island-squiggly-wrap">
+          <div id="island-squiggly-fill" class="island-squiggly-fill">
+            <svg class="island-squiggly-svg" viewBox="0 0 360 8" preserveAspectRatio="none">
+              <path d="M0 4 Q 6 1, 12 4 T 24 4 T 36 4 T 48 4 T 60 4 T 72 4 T 84 4 T 96 4 T 108 4 T 120 4 T 132 4 T 144 4 T 156 4 T 168 4 T 180 4 T 192 4 T 204 4 T 216 4 T 228 4 T 240 4 T 252 4 T 264 4 T 276 4 T 288 4 T 300 4 T 312 4 T 324 4 T 336 4 T 348 4 T 360 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Drag Bar & Clean Controls -->
     <header class="window-header">
       <div class="drag-region">
         <div class="app-brand">
           <img src="assets/icon.png" class="brand-icon" alt="LyricsFloat">
           <span class="brand-title">LyricsFloat</span>
         </div>
-
       </div>
       <div class="header-controls">
-        <button id="btn-toggle-romaji" class="btn-tool active" title="Pronunciation / Romaji (あ→a)">
-          <span class="badge-kanji">あ</span><span class="badge-arrow">→</span><span class="badge-latin">a</span>
-        </button>
-        <button id="btn-toggle-translation" class="btn-tool active" title="Translation (Meaning)">
-          <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/>
-          </svg>
-        </button>
-        <button id="btn-pin" class="btn-tool active" title="Always on Top">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 9V4l1 0c0.55 0 1-0.45 1-1s-0.45-1-1-1H7C6.45 2 6 2.45 6 3s0.45 1 1 1l1 0v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2C17.34 12 16 10.66 16 9z"/></svg>
-        </button>
-        <button id="btn-open-settings" class="btn-tool" title="Settings">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
-        </button>
+        <div class="header-menu-wrapper">
+          <button id="btn-header-menu" class="btn-tool" title="Controls &amp; Options">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5" cy="12" r="2"/>
+              <circle cx="12" cy="12" r="2"/>
+              <circle cx="19" cy="12" r="2"/>
+            </svg>
+          </button>
+          <div id="header-menu-popover" class="header-menu-popover hidden">
+            <div class="header-menu-section">
+              <button id="btn-toggle-romaji" class="header-menu-item active" title="Pronunciation / Romaji (あ→a)">
+                <span class="header-menu-icon"><span class="badge-kanji">あ</span><span class="badge-arrow">→</span><span class="badge-latin">a</span></span>
+                <span class="header-menu-label">Pronunciation</span>
+                <span class="header-menu-switch"></span>
+              </button>
+              <button id="btn-toggle-translation" class="header-menu-item active" title="Translation (Meaning)">
+                <span class="header-menu-icon">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/>
+                  </svg>
+                </span>
+                <span class="header-menu-label">Translation</span>
+                <span class="header-menu-switch"></span>
+              </button>
+              <button id="btn-toggle-compact" class="header-menu-item" title="Compact Bar Mode">
+                <span class="header-menu-icon">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8.5" width="18" height="7" rx="3.5"/><circle cx="7.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>
+                </span>
+                <span class="header-menu-label">Compact Bar</span>
+                <span class="header-menu-switch"></span>
+              </button>
+              <button id="btn-pin" class="header-menu-item active" title="Always on Top">
+                <span class="header-menu-icon">
+                  <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="currentColor"><path d="M16 9V4l1 0c0.55 0 1-0.45 1-1s-0.45-1-1-1H7C6.45 2 6 2.45 6 3s0.45 1 1 1l1 0v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2C17.34 12 16 10.66 16 9z"/></svg>
+                </span>
+                <span class="header-menu-label">Always on Top</span>
+                <span class="header-menu-switch"></span>
+              </button>
+            </div>
+
+            <div class="header-menu-divider"></div>
+
+            <div class="header-menu-row" title="Lyric timing offset for the current song (click value to reset)">
+              <div class="header-menu-row-text">
+                <span class="header-menu-row-label">Sync Offset</span>
+                <span id="sync-offset-song" class="header-menu-row-sub">No song playing</span>
+              </div>
+              <div id="sync-offset-control" class="sync-offset-control in-menu">
+                <button id="btn-offset-minus" class="btn-offset" title="Delay lyrics 0.1s (−0.1s)">&minus;</button>
+                <span id="offset-value" class="offset-value">0.0s</span>
+                <button id="btn-offset-plus" class="btn-offset" title="Advance lyrics 0.1s (+0.1s)">+</button>
+              </div>
+            </div>
+
+            <div class="header-menu-divider"></div>
+
+            <div class="header-menu-section-title">Active Player <span id="media-source-current" class="media-source-current"></span></div>
+            <div id="media-source-menu" class="header-menu-sessions"></div>
+
+            <div class="header-menu-divider"></div>
+
+            <button id="btn-open-settings" class="header-menu-item" title="Settings">
+              <span class="header-menu-icon">
+                <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+              </span>
+              <span class="header-menu-label">Settings</span>
+            </button>
+          </div>
+        </div>
         <button id="btn-minimize" class="btn-tool" title="Minimize">&minus;</button>
         <button id="btn-close" class="btn-tool btn-close" title="Close">&times;</button>
       </div>
@@ -107,25 +200,25 @@
     <main class="lyrics-viewport">
       <div id="onboarding-card" class="onboarding-card hidden">
         <div class="onboarding-header-row">
-          <span class="onboarding-step-label" id="onboarding-step-label">1 / 6</span>
+          <span class="onboarding-step-label" id="onboarding-step-label">1 / 7</span>
           <button type="button" id="btn-onboarding-skip" class="onboarding-skip-link">Skip</button>
         </div>
         <div class="onboarding-slides">
           <!-- Step 0: Welcome & Version -->
           <div class="onboarding-slide active" data-step="0">
-            <div class="onboarding-version-pill" id="onboarding-version-pill">v1.2.4</div>
+            <div class="onboarding-version-pill" id="onboarding-version-pill">v1.3.0</div>
             <h3 class="onboarding-title">Welcome to LyricsFloat</h3>
-            <p class="onboarding-desc">Floating synced lyrics for Spotify Desktop with pronunciation, translations, and themes.</p>
+            <p class="onboarding-desc">Floating synced lyrics with pronunciation, translation, and themes.</p>
             <button type="button" id="demo-open-changelog" class="onboarding-btn-ghost" style="margin-top: 6px;">View Changelog</button>
           </div>
           <!-- Step 1: UI Controls Spotlight -->
           <div class="onboarding-slide" data-step="1">
             <h3 class="onboarding-title">Quick Controls</h3>
-            <p class="onboarding-desc">Highlighted above—everything stays compact until needed.</p>
+            <p class="onboarding-desc">Everything lives cleanly in the highlighted <strong>⋯</strong> menu and track banner.</p>
             <div class="onboarding-demo-box onboarding-controls-list">
-              <div class="control-hint-item"><strong>あ→a / 文A</strong><span>Toggle pronunciation &amp; meaning</span></div>
-              <div class="control-hint-item"><strong>Pin &amp; Gear</strong><span>Keep always-on-top or open Settings</span></div>
+              <div class="control-hint-item"><strong>⋯ Menu</strong><span>Toggles, Compact Bar, Sync, Player &amp; Settings</span></div>
               <div class="control-hint-item"><strong>Track Banner</strong><span>Hover for Play/Skip; click art to enlarge</span></div>
+              <div class="control-hint-item"><strong>Lyric Lines</strong><span>Hover any line to nudge its timing</span></div>
             </div>
           </div>
           <!-- Step 2: Interactive Lyrics + Romaji + Translation -->
@@ -158,7 +251,7 @@
           <!-- Step 4: Live Theme Picker -->
           <div class="onboarding-slide" data-step="4">
             <h3 class="onboarding-title">Choose a Theme</h3>
-            <p class="onboarding-desc">Pin always-on-top or resize down to 280×320.</p>
+            <p class="onboarding-desc">Pick a color palette that matches your desktop and mood.</p>
             <div class="onboarding-demo-box">
               <div class="demo-theme-row" id="demo-theme-row">
                 <button type="button" class="demo-theme-swatch" data-demo-theme="theme-neon-violet" title="Violet" style="background: linear-gradient(135deg, #c084fc, #38bdf8);"></button>
@@ -181,6 +274,11 @@
                 <span id="demo-font-val" class="demo-val-pill">18px</span>
               </div>
               <div class="demo-setting-row">
+                <span>Subtext Size</span>
+                <input type="range" id="demo-subtext-range" min="9" max="20" value="11" class="demo-range-input">
+                <span id="demo-subtext-val" class="demo-val-pill">11px</span>
+              </div>
+              <div class="demo-setting-row">
                 <span>Translate To</span>
                 <select id="demo-target-lang" class="demo-select-input">
                   <option value="en">English</option>
@@ -200,6 +298,16 @@
               <button type="button" id="demo-open-settings" class="onboarding-btn-ghost" style="margin-top: 2px; padding: 4px 10px; font-size: 11px;">Open Full Settings</button>
             </div>
           </div>
+          <!-- Step 6: New in v1.3.0 (Compact Bar, Sync Offset, Active Player Switcher) -->
+          <div class="onboarding-slide" data-step="6">
+            <h3 class="onboarding-title">New in v1.3.0</h3>
+            <p class="onboarding-desc">All inside the <strong>⋯</strong> menu:</p>
+            <div class="onboarding-demo-box onboarding-controls-list">
+              <div class="control-hint-item"><strong>Compact Bar</strong><span>Slim floating pill with live scrubbing</span></div>
+              <div class="control-hint-item"><strong>Sync Offset</strong><span>Nudge timing per song or per line</span></div>
+              <div class="control-hint-item"><strong>Active Player</strong><span>Switch between open music apps</span></div>
+            </div>
+          </div>
         </div>
         <div class="onboarding-footer">
           <div class="onboarding-dots">
@@ -209,6 +317,7 @@
             <span class="onboarding-dot" data-dot="3"></span>
             <span class="onboarding-dot" data-dot="4"></span>
             <span class="onboarding-dot" data-dot="5"></span>
+            <span class="onboarding-dot" data-dot="6"></span>
           </div>
           <div class="onboarding-actions">
             <button type="button" id="btn-onboarding-back" class="onboarding-btn-ghost hidden">Back</button>
@@ -223,9 +332,9 @@
       </div>
       <div id="whats-new-spotlight" class="whats-new-spotlight hidden">
         <div class="whats-new-card">
-          <div class="onboarding-version-pill" id="whats-new-version-pill">Updated to v1.2.4</div>
+          <div class="onboarding-version-pill" id="whats-new-version-pill">Updated to v1.3.0</div>
           <h4 class="whats-new-heading">New in this release</h4>
-          <p class="whats-new-text">Try the new <strong>Squiggly</strong> &amp; live <strong>Visualizer</strong> scrubbers on the highlighted timeline above, or switch styles anytime in Settings.</p>
+          <p class="whats-new-text">Open the highlighted <strong>⋯</strong> menu to try <strong>Compact Bar</strong> mode, nudge lyric timing (<strong>±0.1s</strong> per track or line), and switch your active media player.</p>
           <div class="whats-new-actions">
             <button type="button" id="btn-whats-new-try" class="onboarding-btn-ghost">Open Settings</button>
             <button type="button" id="btn-whats-new-dismiss" class="onboarding-btn-primary">Got it</button>
@@ -434,7 +543,7 @@
               <div class="about-info">
                 <div class="about-header-row">
                   <span class="about-app-title">LyricsFloat</span>
-                  <span class="about-badge">v1.2.4 (261117)</span>
+                  <span class="about-badge">v1.3.0 (261221)</span>
                 </div>
                 <span class="about-creator">Made by: <strong>ciszu</strong></span>
               </div>

@@ -1,7 +1,8 @@
 # services/seek-media.ps1
 param (
     [Parameter(Mandatory = $true)]
-    [long]$PositionMs
+    [long]$PositionMs,
+    [string]$PreferredAppId = ''
 )
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -95,6 +96,15 @@ try {
         }
 
         if ($allowedSessions.Count -eq 0) { return $null }
+
+        if ($PreferredAppId) {
+            foreach ($s in $allowedSessions) {
+                if ($s.SourceAppUserModelId -eq $PreferredAppId) {
+                    return $s
+                }
+            }
+        }
+
         if ($allowedSessions.Count -eq 1) { return $allowedSessions[0] }
 
         $current = $mgr.GetCurrentSession()

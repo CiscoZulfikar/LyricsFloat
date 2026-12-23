@@ -293,6 +293,30 @@ async function runTests() {
   assert.strictEqual(domBreakEngine.lines[0].isBreak, true);
   domBreakEngine.destroy();
 
+  // 16. getActiveLineData returns durationMs and remainingMs for compact bar scroll pacing
+  const timingEngine = new LyricsSyncEngine(createMockContainer().container);
+  timingEngine.lines = [
+    { timeMs: 10000, text: 'Very long lyric line one' },
+    { timeMs: 13200, text: 'Next lyric line' },
+    { timeMs: 18000, text: 'Final lyric line' }
+  ];
+  timingEngine.durationMs = 24000;
+  timingEngine.isPlaying = false;
+  timingEngine.lastPositionMs = 10500;
+  timingEngine.syncPosition(10500);
+  const active0 = timingEngine.getActiveLineData();
+  assert.strictEqual(active0.index, 0);
+  assert.strictEqual(active0.durationMs, 3200);
+  assert.strictEqual(active0.remainingMs, 2700);
+
+  timingEngine.lastPositionMs = 19000;
+  timingEngine.syncPosition(19000);
+  const activeLast = timingEngine.getActiveLineData();
+  assert.strictEqual(activeLast.index, 2);
+  assert.strictEqual(activeLast.durationMs, 6000);
+  assert.strictEqual(activeLast.remainingMs, 5000);
+  timingEngine.destroy();
+
   console.log('All LyricsSyncEngine tests passed successfully!');
 }
 

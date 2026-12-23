@@ -22,6 +22,14 @@ contextBridge.exposeInMainWorld('lyricsFloatAPI', {
   minimizeWindow: () => ipcRenderer.invoke('minimize-window'),
   closeWindow: () => ipcRenderer.invoke('close-window'),
   setAlwaysOnTop: (flag) => ipcRenderer.invoke('set-always-on-top', flag),
+  setCompactMode: (enabled) => ipcRenderer.invoke('set-compact-mode', enabled),
+  onCompactModeChanged: (callback) => {
+    ipcRenderer.on('compact-mode-changed', (_event, value) => callback(value));
+  },
+  setTrackOffset: (trackKey, offsetMs) => ipcRenderer.invoke('set-track-offset', { trackKey, offsetMs }),
+  setTrackLineOffset: (trackKey, lineIndex, offsetMs) => ipcRenderer.invoke('set-track-line-offset', { trackKey, lineIndex, offsetMs }),
+  listMediaSessions: () => ipcRenderer.invoke('list-media-sessions'),
+  setPreferredMediaApp: (appId) => ipcRenderer.invoke('set-preferred-media-app', appId),
   seekPlayback: (positionMs) => ipcRenderer.invoke('seek-playback', positionMs),
   controlPlayback: (action) => ipcRenderer.invoke('control-playback', action),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),

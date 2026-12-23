@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { MarqueeManager, MarqueeTrack, MARQUEE_CONFIG } = require('../src/marquee');
+const { MarqueeManager, MarqueeTrack, MARQUEE_CONFIG, computeIslandScrollPlan } = require('../src/marquee');
 
 function runTests() {
   console.log('Running MarqueeManager continuous marquee & smooth reset tests...');
@@ -204,6 +204,25 @@ function runTests() {
   assert.strictEqual(artworkManager.artworkAlbumTrack.state, 'IDLE', 'resetArtwork must return state to IDLE');
   assert.strictEqual(artworkManager.artworkAlbumTrack.x, 0, 'resetArtwork must restore translation to 0px');
   console.log('✓ Artwork modal marquee resets cleanly upon modal close');
+
+  // Test 9: Compact bar computeIslandScrollPlan finishes before line changes
+  const shortLineLongText = computeIslandScrollPlan(280, 2400, 0);
+  assert.strictEqual(shortLineLongText.shouldScroll, true);
+  assert.strictEqual(shortLineLongText.distance, 290);
+  assert.ok(shortLineLongText.totalMs < 2400, `Scroll (${shortLineLongText.totalMs}ms) must finish before 2400ms line change`);
+  assert.ok(shortLineLongText.endRatio < 1, 'Scroll must leave brief hold at end before line change');
+
+  const longLineModerateText = computeIslandScrollPlan(90, 9000, 0);
+  assert.strictEqual(longLineModerateText.shouldScroll, true);
+  assert.ok(longLineModerateText.totalMs < 4500, 'Moderate overflow on a long line should scroll at natural speed instead of dragging 9s');
+
+  const resumedPlan = computeIslandScrollPlan(200, 1500, 80);
+  assert.strictEqual(resumedPlan.shouldScroll, true);
+  assert.strictEqual(resumedPlan.startHoldMs, 0, 'Resuming mid-line after hover/resize should have zero start hold');
+  assert.ok(resumedPlan.totalMs < 1500, 'Resumed scroll must finish within remaining line time');
+
+  const noOverflowPlan = computeIslandScrollPlan(4, 2400, 0);
+  assert.strictEqual(noOverflowPlan.shouldScroll, false);
 
   // Clean up
   delete global.window;

@@ -20,6 +20,11 @@ class ConfigStore {
       lyricsAlignment: 'center',
       scrubberStyle: 'line',
       bounds: { x: null, y: null, width: 480, height: 560 },
+      compactMode: false,
+      compactBounds: { x: null, y: null, width: 460, height: 58 },
+      trackOffsets: {},
+      trackLineOffsets: {},
+      preferredMediaAppId: null,
       hasSeenOnboarding: false,
       lastSeenVersion: null
     };

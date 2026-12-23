@@ -27,7 +27,7 @@ class OnboardingController {
   init(initialState) {
     const onboardingCard = document.getElementById('onboarding-card');
     const idleDefault = document.getElementById('lyrics-idle-default');
-    const appVersion = (initialState && initialState.appVersion) || '1.2.4';
+    const appVersion = (initialState && initialState.appVersion) || '1.3.0';
     const versionPill = document.getElementById('onboarding-version-pill');
     if (versionPill) versionPill.textContent = `v${appVersion}`;
 
@@ -55,11 +55,12 @@ class OnboardingController {
 
     const stepSpotlights = {
       0: [],
-      1: ['.titlebar', '.playback-controls-row'],
+      1: ['#btn-header-menu', '.playback-controls-row'],
       2: [],
       3: ['.timeline-row'],
       4: [],
-      5: ['#btn-open-settings']
+      5: ['#btn-header-menu'],
+      6: ['#btn-header-menu']
     };
 
     const setStep = (step) => {
@@ -156,6 +157,18 @@ class OnboardingController {
         if (demoFontVal) demoFontVal.textContent = `${size}px`;
         if (this.settingsController) this.settingsController.setOriginalFontSize(size);
         if (window.lyricsFloatAPI) window.lyricsFloatAPI.saveConfig('originalFontSize', size);
+      });
+    }
+    const demoSubtextRange = document.getElementById('demo-subtext-range');
+    const demoSubtextVal = document.getElementById('demo-subtext-val');
+    if (demoSubtextRange) {
+      demoSubtextRange.addEventListener('input', (e) => {
+        const size = parseInt(e.target.value, 10) || 11;
+        if (demoSubtextVal) demoSubtextVal.textContent = `${size}px`;
+        if (this.settingsController && typeof this.settingsController.setSubtextFontSize === 'function') {
+          this.settingsController.setSubtextFontSize(size);
+        }
+        if (window.lyricsFloatAPI) window.lyricsFloatAPI.saveConfig('subtextFontSize', size);
       });
     }
 
@@ -257,7 +270,7 @@ class OnboardingController {
     const pill = document.getElementById('whats-new-version-pill');
     if (pill) pill.textContent = `Updated to v${appVersion}`;
     whatsNewSpotlight.classList.remove('hidden');
-    this.setSpotlight(['.timeline-row', '#btn-open-settings']);
+    this.setSpotlight(['#btn-header-menu']);
 
     const dismiss = (openSettings = false) => {
       this.setSpotlight([]);

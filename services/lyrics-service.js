@@ -15,7 +15,7 @@ function normalizePunctuation(text, isSpanishContext = false) {
   return text.replace(/¡\s*/g, '').replace(/¿\s*/g, '');
 }
 
-const LRCLIB_USER_AGENT = 'LyricsFloat/1.2.3 (https://github.com/CiscoZulfikar/LyricsFloat)';
+const LRCLIB_USER_AGENT = 'LyricsFloat/1.3.0 (https://github.com/CiscoZulfikar/LyricsFloat)';
 const LRCLIB_HEADERS = {
   'User-Agent': LRCLIB_USER_AGENT,
   'Lrclib-Client': LRCLIB_USER_AGENT
