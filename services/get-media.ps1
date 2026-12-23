@@ -1,4 +1,8 @@
 # services/get-media.ps1
+param (
+    [string]$PreferredAppId = '',
+    [switch]$ListSessions
+)
 $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
@@ -81,10 +85,36 @@ try {
         return $false
     }
 
-    function Get-TargetSession($mgr) {
-        if (-not $mgr) { return $null }
+    function Get-FriendlyAppName($appId) {
+        if (-not $appId) { return 'Media Player' }
+        if ($appId -match 'Spotify') { return 'Spotify' }
+        if ($appId -match 'AppleMusic|Apple\.Music') { return 'Apple Music' }
+        if ($appId -match 'iTunes') { return 'iTunes' }
+        if ($appId -match 'YouTube[\s\-_]*Music|youtubemusic|cinhimbakebhgbejmpcfclkgapadafhn') { return 'YouTube Music' }
+        if ($appId -match 'agimnkijcaahngcdmfeangaknmldooml|YouTube') { return 'YouTube' }
+        if ($appId -match 'TIDAL') { return 'TIDAL' }
+        if ($appId -match 'Amazon[\s\-_]*Music|AmazonMusic') { return 'Amazon Music' }
+        if ($appId -match 'Deezer') { return 'Deezer' }
+        if ($appId -match 'SoundCloud') { return 'SoundCloud' }
+        if ($appId -match 'Bandcamp') { return 'Bandcamp' }
+        if ($appId -match 'foobar2000') { return 'foobar2000' }
+        if ($appId -match 'MusicBee') { return 'MusicBee' }
+        if ($appId -match 'AIMP') { return 'AIMP' }
+        if ($appId -match 'msedge') { return 'Edge' }
+        if ($appId -match 'chrome') { return 'Chrome' }
+        if ($appId -match 'firefox') { return 'Firefox' }
+        if ($appId -match 'brave') { return 'Brave' }
+        if ($appId -match 'vivaldi') { return 'Vivaldi' }
+        if ($appId -match 'opera') { return 'Opera' }
+        $clean = ($appId -replace '\.exe$', '' -replace '^.*\\', '' -replace '!.*$', '')
+        if ($clean.Length -gt 22) { return $clean.Substring(0, 22) }
+        return $clean
+    }
+
+    function Get-AllowedSessions($mgr) {
+        if (-not $mgr) { return @() }
         $sessions = $mgr.GetSessions()
-        if (-not $sessions -or $sessions.Count -eq 0) { return $null }
+        if (-not $sessions -or $sessions.Count -eq 0) { return @() }
 
         $allowedSessions = @()
         foreach ($s in $sessions) {
@@ -92,8 +122,20 @@ try {
                 $allowedSessions += $s
             }
         }
+        return $allowedSessions
+    }
 
-        if ($allowedSessions.Count -eq 0) { return $null }
+    function Get-TargetSession($allowedSessions, $mgr, $preferredAppId) {
+        if (-not $allowedSessions -or $allowedSessions.Count -eq 0) { return $null }
+
+        if ($preferredAppId) {
+            foreach ($s in $allowedSessions) {
+                if ($s.SourceAppUserModelId -eq $preferredAppId) {
+                    return $s
+                }
+            }
+        }
+
         if ($allowedSessions.Count -eq 1) { return $allowedSessions[0] }
 
         $current = $mgr.GetCurrentSession()
@@ -131,7 +173,28 @@ try {
     $mgr = Wait-WinRT $asyncOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
     
     if ($mgr) {
-        $session = Get-TargetSession $mgr
+        $allowedSessions = @(Get-AllowedSessions $mgr)
+
+        if ($ListSessions) {
+            $items = @()
+            foreach ($s in $allowedSessions) {
+                $pOp = $s.TryGetMediaPropertiesAsync()
+                $p = Wait-WinRT $pOp ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+                $inf = $s.GetPlaybackInfo()
+                $playing = ($inf -and ($inf.PlaybackStatus -eq 4 -or $inf.PlaybackStatus -eq 'Playing' -or "$($inf.PlaybackStatus)" -eq 'Playing'))
+                $items += [PSCustomObject]@{
+                    AppId = $s.SourceAppUserModelId
+                    AppName = (Get-FriendlyAppName $s.SourceAppUserModelId)
+                    Title = if ($p -and $p.Title) { $p.Title } else { '' }
+                    Artist = if ($p -and $p.Artist) { $p.Artist } else { '' }
+                    IsPlaying = [bool]$playing
+                }
+            }
+            ConvertTo-Json -InputObject @($items) -Compress
+            exit 0
+        }
+
+        $session = Get-TargetSession $allowedSessions $mgr $PreferredAppId
 
         if ($session) {
             $propOp = $session.TryGetMediaPropertiesAsync()
@@ -159,6 +222,9 @@ try {
                     IsPlaying = $isPlaying
                     PositionMs = [Math]::Round($pos)
                     DurationMs = if ($timeline.EndTime) { [Math]::Round($timeline.EndTime.TotalMilliseconds) } else { 0 }
+                    AppId = $session.SourceAppUserModelId
+                    AppName = (Get-FriendlyAppName $session.SourceAppUserModelId)
+                    SessionCount = $allowedSessions.Count
                     Source = 'GSMTC'
                 } | ConvertTo-Json -Compress
                 exit 0

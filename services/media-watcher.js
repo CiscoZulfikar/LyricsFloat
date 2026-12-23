@@ -45,6 +45,49 @@ class MediaWatcher extends EventEmitter {
     this.controlScriptPath = path.join(__dirname, 'control-media.ps1').replace('app.asar', 'app.asar.unpacked');
     this.lastSeekTime = 0;
     this.lastSeekPosition = 0;
+    this.preferredAppId = null;
+  }
+
+  escapePsArg(val) {
+    return String(val || '').replace(/'/g, "''");
+  }
+
+  setPreferredAppId(appId) {
+    const normalized = appId && String(appId).trim() ? String(appId).trim() : null;
+    const changed = this.preferredAppId !== normalized;
+    this.preferredAppId = normalized;
+    if (changed) {
+      this.currentTrack = null;
+      this.lastSeekTime = 0;
+      this.lastSeekPosition = 0;
+      this.poll();
+    }
+  }
+
+  listSessions() {
+    return new Promise((resolve) => {
+      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.scriptPath}' -ListSessions"`;
+      exec(cmd, { timeout: 3000, encoding: 'utf8' }, (err, stdout) => {
+        if (err || !stdout || !stdout.trim()) {
+          resolve([]);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(stdout.trim());
+          const list = Array.isArray(parsed) ? parsed : (parsed && parsed.AppId ? [parsed] : []);
+          const sessions = list.map((s) => ({
+            appId: s.AppId || '',
+            appName: s.AppName || 'Media Player',
+            title: fixCP437Mojibake(s.Title || ''),
+            artist: fixCP437Mojibake(s.Artist || ''),
+            isPlaying: Boolean(s.IsPlaying)
+          })).filter((s) => s.appId);
+          resolve(sessions);
+        } catch (e) {
+          resolve([]);
+        }
+      });
+    });
   }
 
   control(action) {
@@ -72,7 +115,8 @@ class MediaWatcher extends EventEmitter {
     }
 
     return new Promise((resolve) => {
-      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.controlScriptPath}' -Action '${mapped}'"`;
+      const prefArg = this.preferredAppId ? ` -PreferredAppId '${this.escapePsArg(this.preferredAppId)}'` : '';
+      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.controlScriptPath}' -Action '${mapped}'${prefArg}"`;
       exec(cmd, { timeout: 2000, encoding: 'utf8' }, (err, stdout) => {
         if (err) {
           resolve(false);
@@ -93,7 +137,8 @@ class MediaWatcher extends EventEmitter {
     }
 
     return new Promise((resolve) => {
-      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.seekScriptPath}' -PositionMs ${target}"`;
+      const prefArg = this.preferredAppId ? ` -PreferredAppId '${this.escapePsArg(this.preferredAppId)}'` : '';
+      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.seekScriptPath}' -PositionMs ${target}${prefArg}"`;
       exec(cmd, { timeout: 2000, encoding: 'utf8' }, (err, stdout) => {
         if (err) {
           resolve(false);
@@ -134,7 +179,8 @@ class MediaWatcher extends EventEmitter {
     if (this.isPolling) return;
     this.isPolling = true;
 
-    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.scriptPath}'"`;
+    const prefArg = this.preferredAppId ? ` -PreferredAppId '${this.escapePsArg(this.preferredAppId)}'` : '';
+    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; & '${this.scriptPath}'${prefArg}"`;
 
     exec(cmd, { timeout: 2500, encoding: 'utf8' }, (err, stdout) => {
       this.isPolling = false;
@@ -168,7 +214,10 @@ class MediaWatcher extends EventEmitter {
               trackNumber: data.TrackNumber || 0,
               durationMs: data.DurationMs || 0,
               positionMs: data.PositionMs || 0,
-              isPlaying: Boolean(data.IsPlaying)
+              isPlaying: Boolean(data.IsPlaying),
+              appId: data.AppId || '',
+              appName: data.AppName || 'Media Player',
+              sessionCount: data.SessionCount || 1
             });
           }
 
@@ -179,7 +228,10 @@ class MediaWatcher extends EventEmitter {
             trackNumber: data.TrackNumber || 0,
             positionMs: data.PositionMs || 0,
             durationMs: data.DurationMs || 0,
-            isPlaying: Boolean(data.IsPlaying)
+            isPlaying: Boolean(data.IsPlaying),
+            appId: data.AppId || '',
+            appName: data.AppName || 'Media Player',
+            sessionCount: data.SessionCount || 1
           });
         }
       } catch (e) {
