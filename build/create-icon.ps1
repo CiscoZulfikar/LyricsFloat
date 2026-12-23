@@ -1,5 +1,85 @@
 Add-Type -AssemblyName System.Drawing
 
+function New-RoundedRectPath {
+    param([float]$x, [float]$y, [float]$w, [float]$h, [float]$r)
+    $d = $r * 2.0
+    $p = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $p.AddArc($x, $y, $d, $d, 180, 90)
+    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
+    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+    $p.CloseFigure()
+    return $p
+}
+
+function New-PillPath {
+    param([float]$x, [float]$y, [float]$w, [float]$h)
+    $p = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $p.AddArc($x, $y, $h, $h, 90, 180)
+    $p.AddArc($x + $w - $h, $y, $h, $h, 270, 180)
+    $p.CloseFigure()
+    return $p
+}
+
+function Draw-DoubleNote {
+    param($g, [float]$scale, $brush, [float]$offsetX = 0.0, [float]$offsetY = 0.0, $rimPen = $null)
+
+    # Apple Music-inspired smooth beamed double eighth note
+    $leftX    = (80.0 + $offsetX) * $scale
+    $rightX   = (132.0 + $offsetX) * $scale
+    $beamTopL = (78.0 + $offsetY) * $scale
+    $beamTopR = (63.0 + $offsetY) * $scale
+    $beamH    = 24.0 * $scale
+    $stemW    = 12.5 * $scale
+    $bL       = $leftX - ($stemW / 2.0)
+    $bR       = $rightX + ($stemW / 2.0)
+
+    # Softly rounded beam using thick rounded stroke + polygon fill (no protruding corners)
+    $beamPts = [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new($bL + 4.0 * $scale, $beamTopL + 4.0 * $scale),
+        [System.Drawing.PointF]::new($bR - 4.0 * $scale, $beamTopR + 4.0 * $scale),
+        [System.Drawing.PointF]::new($bR - 4.0 * $scale, $beamTopR + $beamH - 4.0 * $scale),
+        [System.Drawing.PointF]::new($bL + 4.0 * $scale, $beamTopL + $beamH - 4.0 * $scale)
+    )
+    $beamPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $beamPath.AddPolygon($beamPts)
+    $g.FillPath($brush, $beamPath)
+
+    $roundPen = [System.Drawing.Pen]::new($brush, [float](8.0 * $scale))
+    $roundPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $g.DrawPath($roundPen, $beamPath)
+    $roundPen.Dispose()
+    $beamPath.Dispose()
+
+    # Left stem
+    $leftStem = New-RoundedRectPath $bL ($beamTopL + 6.0 * $scale) $stemW (92.0 * $scale) (3.5 * $scale)
+    $g.FillPath($brush, $leftStem)
+    $leftStem.Dispose()
+
+    # Right stem
+    $rightStem = New-RoundedRectPath ($bR - $stemW) ($beamTopR + 6.0 * $scale) $stemW (92.0 * $scale) (3.5 * $scale)
+    $g.FillPath($brush, $rightStem)
+    $rightStem.Dispose()
+
+    # Left notehead (tilted teardrop oval)
+    $s1 = $g.Save()
+    $g.TranslateTransform((66.0 + $offsetX) * $scale, (171.0 + $offsetY) * $scale)
+    $g.RotateTransform(-22)
+    $g.FillEllipse($brush, [float](-22.5 * $scale), [float](-16.5 * $scale), [float](45.0 * $scale), [float](33.0 * $scale))
+    $g.Restore($s1)
+
+    # Right notehead (tilted teardrop oval)
+    $s2 = $g.Save()
+    $g.TranslateTransform((118.0 + $offsetX) * $scale, (156.0 + $offsetY) * $scale)
+    $g.RotateTransform(-22)
+    $g.FillEllipse($brush, [float](-22.5 * $scale), [float](-16.5 * $scale), [float](45.0 * $scale), [float](33.0 * $scale))
+    $g.Restore($s2)
+
+    if ($rimPen -ne $null) {
+        $g.DrawLine($rimPen, $bL + 4.5 * $scale, $beamTopL + 1.5 * $scale, $bR - 4.5 * $scale, $beamTopR + 1.5 * $scale)
+    }
+}
+
 function New-AppIcon {
     param(
         [string]$PngPath = "build/icon.png",
@@ -19,105 +99,94 @@ function New-AppIcon {
 
         [float]$scale = [float]$size / 256.0
 
-        # 1. Background Rounded Squircle
-        [float]$x = 10.0 * $scale
-        [float]$y = 10.0 * $scale
-        [float]$w = 236.0 * $scale
-        [float]$h = 236.0 * $scale
-        [float]$radius = 52.0 * $scale
+        # 1. Clean Apple Music-style White/Pearl Rounded Squircle
+        [float]$pad = 8.0 * $scale
+        [float]$w = 240.0 * $scale
+        [float]$h = 240.0 * $scale
+        [float]$radius = 56.0 * $scale
+        $bgPath = New-RoundedRectPath $pad $pad $w $h $radius
 
-        $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
-        $path.AddArc($x, $y, $radius * 2, $radius * 2, 180, 90)
-        $path.AddArc($x + $w - ($radius * 2), $y, $radius * 2, $radius * 2, 270, 90)
-        $path.AddArc($x + $w - ($radius * 2), $y + $h - ($radius * 2), $radius * 2, $radius * 2, 0, 90)
-        $path.AddArc($x, $y + $h - ($radius * 2), $radius * 2, $radius * 2, 90, 90)
-        $path.CloseFigure()
-
-        # Deep Midnight Obsidian to Slate Navy Background Fill
         $bgBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
             [System.Drawing.PointF]::new(0, 0),
             [System.Drawing.PointF]::new($size, $size),
-            [System.Drawing.Color]::FromArgb(255, 15, 23, 42),
-            [System.Drawing.Color]::FromArgb(255, 4, 7, 14)
+            [System.Drawing.Color]::FromArgb(255, 255, 255, 255),
+            [System.Drawing.Color]::FromArgb(255, 236, 240, 246)
         )
-        $g.FillPath($bgBrush, $path)
+        $g.FillPath($bgBrush, $bgPath)
 
-        # Luminous Cyber Neon Border (Electric Cyan to Neon Violet)
-        $borderBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-            [System.Drawing.PointF]::new(0, 0),
-            [System.Drawing.PointF]::new($size, $size),
-            [System.Drawing.Color]::FromArgb(250, 56, 189, 248),  # #38bdf8
-            [System.Drawing.Color]::FromArgb(250, 168, 85, 247)   # #a855f7
-        )
-        $borderPen = [System.Drawing.Pen]::new($borderBrush, [Math]::Max(1.0, 6.0 * $scale))
-        $g.DrawPath($borderPen, $path)
+        # Clip subtle color ambient splash strictly inside the squircle
+        $g.SetClip($bgPath)
+        $splashPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+        $splashPath.AddEllipse([float](120.0 * $scale), [float](68.0 * $scale), [float](148.0 * $scale), [float](124.0 * $scale))
+        $splashBrush = [System.Drawing.Drawing2D.PathGradientBrush]::new($splashPath)
+        $splashBrush.CenterColor = [System.Drawing.Color]::FromArgb(52, 56, 189, 248)
+        $splashBrush.SurroundColors = @([System.Drawing.Color]::FromArgb(0, 168, 85, 247))
+        $g.FillPath($splashBrush, $splashPath)
+        $splashBrush.Dispose()
+        $splashPath.Dispose()
+        $g.ResetClip()
 
-        # Helper to draw rounded pill capsules (stripes)
-        $drawPill = {
-            param($targetG, $brush, [float]$px, [float]$py, [float]$pw, [float]$ph)
-            $p = [System.Drawing.Drawing2D.GraphicsPath]::new()
-            $p.AddArc($px, $py, $ph, $ph, 90, 180)
-            $p.AddArc($px + $pw - $ph, $py, $ph, $ph, 270, 180)
-            $p.CloseFigure()
-            $targetG.FillPath($brush, $p)
-            $p.Dispose()
+        # Subtle crisp outer hairline so icon works on both light and dark taskbars
+        $borderPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(95, 148, 163, 184), [Math]::Max(1.0, 2.2 * $scale))
+        $g.DrawPath($borderPen, $bgPath)
+        $borderPen.Dispose()
+        $bgBrush.Dispose()
+
+        # 2. Soft Layered Shadow under Double Eighth Note
+        foreach ($layer in @(
+            @{ oy = 3.0; a = 14 },
+            @{ oy = 5.5; a = 11 },
+            @{ oy = 8.0; a = 8 }
+        )) {
+            $shadowBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb($layer.a, 15, 23, 42))
+            Draw-DoubleNote -g $g -scale $scale -brush $shadowBrush -offsetX 0.0 -offsetY $layer.oy
+            $shadowBrush.Dispose()
         }
 
-        # 2. Minimalist Music Note (Left Side)
+        # 3. Bold Obsidian Beamed Double Eighth Note (Left-of-center)
         $noteBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-            [System.Drawing.PointF]::new(50 * $scale, 70 * $scale),
-            [System.Drawing.PointF]::new(115 * $scale, 190 * $scale),
-            [System.Drawing.Color]::FromArgb(255, 255, 255, 255),
-            [System.Drawing.Color]::FromArgb(255, 125, 211, 252) # #7dd3fc
+            [System.Drawing.PointF]::new(40 * $scale, 64 * $scale),
+            [System.Drawing.PointF]::new(140 * $scale, 192 * $scale),
+            [System.Drawing.Color]::FromArgb(255, 12, 16, 23),
+            [System.Drawing.Color]::FromArgb(255, 36, 42, 54)
         )
+        $rimPen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(90, 255, 255, 255), [Math]::Max(0.8, 1.8 * $scale))
+        $rimPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+        $rimPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+        Draw-DoubleNote -g $g -scale $scale -brush $noteBrush -offsetX 0.0 -offsetY 0.0 -rimPen $rimPen
+        $rimPen.Dispose()
+        $noteBrush.Dispose()
 
-        # Note Head (Tilted ellipse)
-        $state = $g.Save()
-        $g.TranslateTransform(78.0 * $scale, 166.0 * $scale)
-        $g.RotateTransform(-22)
-        $g.FillEllipse($noteBrush, [float](-24.0 * $scale), [float](-18.0 * $scale), [float](48.0 * $scale), [float](36.0 * $scale))
-        $g.Restore($state)
+        # 4. Minimalist Lyric Lines (Right side) with small Cyan -> Violet color splash on active line
+        [float]$lx = 158.0 * $scale
 
-        # Note Stem
-        $stemPen = [System.Drawing.Pen]::new($noteBrush, [Math]::Max(1.2, 11.0 * $scale))
-        $stemPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $stemPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $g.DrawLine($stemPen, [float](97.0 * $scale), [float](162.0 * $scale), [float](97.0 * $scale), [float](72.0 * $scale))
+        # Top lyric line (muted slate)
+        $lineTop = New-PillPath $lx (102.0 * $scale) (46.0 * $scale) ([Math]::Max(2.0, 11.5 * $scale))
+        $lineTopBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(145, 100, 116, 139))
+        $g.FillPath($lineTopBrush, $lineTop)
+        $lineTopBrush.Dispose()
+        $lineTop.Dispose()
 
-        # Note Flag (Curved wave)
-        $flagPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
-        $flagPath.AddBezier(
-            [float](97.0 * $scale), [float](72.0 * $scale),
-            [float](124.0 * $scale), [float](76.0 * $scale),
-            [float](134.0 * $scale), [float](108.0 * $scale),
-            [float](114.0 * $scale), [float](124.0 * $scale)
+        # Active middle lyric line (subtle vibrant splash of cyan -> violet)
+        $lineMid = New-PillPath $lx (125.0 * $scale) (60.0 * $scale) ([Math]::Max(2.5, 14.0 * $scale))
+        $lineMidBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
+            [System.Drawing.PointF]::new($lx, 125.0 * $scale),
+            [System.Drawing.PointF]::new($lx + 60.0 * $scale, 139.0 * $scale),
+            [System.Drawing.Color]::FromArgb(255, 14, 165, 233),  # #0ea5e9
+            [System.Drawing.Color]::FromArgb(255, 139, 92, 246)   # #8b5cf6
         )
-        $flagPen = [System.Drawing.Pen]::new($noteBrush, [Math]::Max(1.0, 9.5 * $scale))
-        $flagPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $g.DrawPath($flagPen, $flagPath)
+        $g.FillPath($lineMidBrush, $lineMid)
+        $lineMidBrush.Dispose()
+        $lineMid.Dispose()
 
-        # 3. Horizontal Stripes as Simplified Lyrics (Right Side)
-        # Stripe 1: Upper verse (Frosted white/slate)
-        $stripe1 = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(190, 226, 232, 240))
-        & $drawPill $g $stripe1 (134.0 * $scale) (82.0 * $scale) (72.0 * $scale) ([Math]::Max(2.0, 12.0 * $scale))
+        # Bottom lyric line (muted slate)
+        $lineBot = New-PillPath $lx (151.0 * $scale) (40.0 * $scale) ([Math]::Max(2.0, 11.5 * $scale))
+        $lineBotBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(110, 100, 116, 139))
+        $g.FillPath($lineBotBrush, $lineBot)
+        $lineBotBrush.Dispose()
+        $lineBot.Dispose()
 
-        # Stripe 2: Active singing lyric (Prominent, radiant electric cyan to neon violet glow!)
-        $stripe2 = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
-            [System.Drawing.PointF]::new(134.0 * $scale, 108.0 * $scale),
-            [System.Drawing.PointF]::new(228.0 * $scale, 123.0 * $scale),
-            [System.Drawing.Color]::FromArgb(255, 56, 189, 248),  # #38bdf8
-            [System.Drawing.Color]::FromArgb(255, 192, 132, 252)  # #c084fc
-        )
-        & $drawPill $g $stripe2 (134.0 * $scale) (108.0 * $scale) (92.0 * $scale) ([Math]::Max(2.5, 15.0 * $scale))
-
-        # Stripe 3: Translation / Romaji sub-text (Soft sky blue)
-        $stripe3 = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(210, 147, 197, 253))
-        & $drawPill $g $stripe3 (134.0 * $scale) (135.0 * $scale) (60.0 * $scale) ([Math]::Max(1.5, 9.0 * $scale))
-
-        # Stripe 4: Next verse (Subtle muted slate)
-        $stripe4 = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(150, 148, 163, 184))
-        & $drawPill $g $stripe4 (134.0 * $scale) (154.0 * $scale) (78.0 * $scale) ([Math]::Max(2.0, 12.0 * $scale))
-
+        $bgPath.Dispose()
         $g.Dispose()
         $bitmaps += $bmp
     }

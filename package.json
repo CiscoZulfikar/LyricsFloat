@@ -4,7 +4,7 @@
   "description": "Floating Media Miniplayer & Synced Karaoke Lyrics with Romaji & Translation for Windows (and Beta macOS/Linux)",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "node scripts/start.js",
     "test": "node test/transliteration.test.js && node test/translation.test.js && node test/lyrics-enricher.test.js && node test/punctuation-normalization.test.js && node test/instrumental-breaks.test.js && node test/continuous-transitions.test.js && node test/integration.test.js && node test/multi-language.test.js && node test/lyrics-sync.test.js && node test/lyrics-offset.test.js && node test/cover-service.test.js && node test/media-source-filter.test.js && node test/media-backends.test.js && node test/updater-service.test.js && node test/marquee.test.js && node test/mid-song-lyrics-fetch.test.js && node test/artwork-loader.test.js",
     "dist": "electron-builder --win nsis",
     "dist:portable": "electron-builder --win portable",
