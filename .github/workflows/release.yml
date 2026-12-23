@@ -1,0 +1,128 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Run Linux real D-Bus + headless Electron smoke tests
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dbus-x11 xvfb python3-gi libglib2.0-bin libgtk-3-0 libnss3 libasound2t64 || sudo apt-get install -y -qq dbus-x11 xvfb python3-gi libglib2.0-bin libgtk-3-0 libnss3 libasound2
+          bash -n scripts/install-linux.sh
+          dbus-run-session -- node test/ci-platform-smoke.test.js
+          xvfb-run -a dbus-run-session -- npx electron . --smoke-test --no-sandbox
+
+      - name: Run macOS real osascript + Electron smoke tests
+        if: runner.os == 'macOS'
+        run: |
+          node test/ci-platform-smoke.test.js
+          npx electron . --smoke-test
+
+      - name: Run Windows Electron smoke test
+        if: runner.os == 'Windows'
+        run: npx electron . --smoke-test
+
+  build:
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: npm run dist:win
+            is_win: true
+          - os: macos-latest
+            script: npm run dist:mac
+            is_win: false
+          - os: ubuntu-latest
+            script: npm run dist:linux
+            is_win: false
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Windows Stable release (v* without -beta)
+        if: matrix.is_win && (github.event_name == 'workflow_dispatch' || !contains(github.ref_name, '-beta'))
+        run: ${{ matrix.script }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build macOS / Linux Beta release (v*-beta* or workflow_dispatch)
+        if: (!matrix.is_win) && (github.event_name == 'workflow_dispatch' || contains(github.ref_name, '-beta'))
+        run: |
+          if [[ "${GITHUB_REF_NAME:-}" == *-beta* ]]; then
+            npx electron-builder ${{ runner.os == 'macOS' && '--mac' || '--linux' }} -c.extraMetadata.version="${GITHUB_REF_NAME#v}"
+          else
+            ${{ matrix.script }}
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify packaged macOS .app launches
+        if: runner.os == 'macOS' && (github.event_name == 'workflow_dispatch' || contains(github.ref_name, '-beta'))
+        run: |
+          APP_BIN="$(find dist -maxdepth 6 -path '*/Contents/MacOS/LyricsFloat' -type f | head -n1)"
+          test -n "$APP_BIN"
+          "$APP_BIN" --smoke-test
+      - name: Verify packaged Linux .deb metadata
+        if: runner.os == 'Linux' && (github.event_name == 'workflow_dispatch' || contains(github.ref_name, '-beta'))
+        run: |
+          DEB_FILE="$(find dist -maxdepth 1 -name '*.deb' | head -n1)"
+          test -n "$DEB_FILE"
+          dpkg-deb --info "$DEB_FILE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.os }}
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: ignore
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-beta') }}
+          generate_release_notes: true
+          files: artifacts/*

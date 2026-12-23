@@ -22,7 +22,8 @@
             items: [
               { title: "Compact Bar Mode", desc: "A slim <code>58px</code> floating pill (resizable down to <code>56px</code>) with a dark translucent backdrop and subtle album-art tint. Shows original lyrics with optional pronunciation and translation, smooth scrolling for long lines, hover artwork peek, hover controls, a flush bottom scrubber with live drag preview, and a pulsing status ring when loading or unavailable. Press <code>Esc</code> or double-click to expand back." },
               { title: "Per-Track &amp; Per-Line Sync Offset (±0.1s)", desc: "Adjust lyric timing in <code>0.1s</code> steps (click the value to reset). Shift the whole song from the <code>⋯</code> menu, or hover any line to nudge just that line." },
-              { title: "Active Media Player Switcher", desc: "See active media apps (Spotify, Apple Music, YouTube Music, browsers, etc.) and switch or pin your preferred player from the <code>⋯</code> menu." }
+              { title: "Active Media Player Switcher", desc: "See active media apps (Spotify, Apple Music, YouTube Music, browsers, etc.) and switch or pin your preferred player from the <code>⋯</code> menu." },
+              { title: "macOS &amp; Linux Support (Beta)", desc: "Experimental builds for macOS (Apple Silicon &amp; Intel) and Linux (<code>AppImage</code>, <code>.deb</code>, <code>.tar.gz</code>, plus a one-command CLI installer), shipped under <code>v1.3.0-beta.*</code> pre-release tags while Windows stays Stable." }
             ]
           },
           {

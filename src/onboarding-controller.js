@@ -361,7 +361,7 @@ class UpdaterController {
         } else {
           this.btnCheck.textContent = 'Open Release';
           this.btnCheck.onclick = () => window.lyricsFloatAPI.openExternal(result.htmlUrl);
-          if (this.statusText) this.statusText.textContent = `v${result.latestVersion} available (no .exe asset)`;
+          if (this.statusText) this.statusText.textContent = `v${result.latestVersion} available (open release)`;
         }
       } else {
         this.btnCheck.textContent = 'Check';
