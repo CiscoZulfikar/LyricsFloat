@@ -2879,6 +2879,12 @@ body.spotlight-active .spotlight-focus,
   font-weight: 600;
 }
 
+.about-submeta {
+  font-size: 10px;
+  color: var(--text-dim);
+  opacity: 0.78;
+}
+
 /* CHANGELOG ACCORDION */
 .changelog-card {
   margin-top: 0;

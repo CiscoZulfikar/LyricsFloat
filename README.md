@@ -158,6 +158,12 @@ You can selectively enable or disable translations for any of the 13 supported l
 
 ---
 
+## 🙏 Acknowledgments
+
+LyricsFloat is designed and maintained by **ciszu**, with AI-assisted development using **Google Gemini** (via Antigravity).
+
+---
+
 ## 👤 Author
 
 **Cisco Zulfikar (ciszu)**
