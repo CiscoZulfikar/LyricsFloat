@@ -63,16 +63,21 @@ let currentTrackKey = null;
 let currentTrack = null;
 let lastEnrichedLyrics = null;
 let lastPlaybackState = null;
+let isCompactMode = false;
+
+const COMPACT_DEFAULT_WIDTH = 460;
+const COMPACT_DEFAULT_HEIGHT = 58;
 
 const { exec } = require('child_process');
 
-function applyNativeBlur(window, opacityPercent = 90) {
+function applyNativeBlur(window, opacityPercent = 90, disable = false) {
   if (!window || window.isDestroyed()) return;
   try {
     const hwndBuffer = window.getNativeWindowHandle();
     const hwndInt = process.arch === 'x64' ? hwndBuffer.readBigInt64LE(0) : hwndBuffer.readInt32LE(0);
     const scriptPath = path.join(__dirname, 'services', 'set-blur.ps1').replace('app.asar', 'app.asar.unpacked');
-    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Hwnd ${hwndInt} -OpacityPercent ${Math.round(opacityPercent)}`;
+    const disableFlag = disable ? ' -Disable' : '';
+    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Hwnd ${hwndInt} -OpacityPercent ${Math.round(opacityPercent)}${disableFlag}`;
     exec(cmd, (err) => {
       if (err) console.warn('Blur application warning:', err.message);
     });
@@ -81,17 +86,77 @@ function applyNativeBlur(window, opacityPercent = 90) {
   }
 }
 
+function applyWindowMode(compact) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const targetCompact = Boolean(compact);
+  if (targetCompact === isCompactMode) return;
+
+  const currentBounds = mainWindow.getBounds();
+
+  if (targetCompact) {
+    configStore.set('bounds', currentBounds);
+    isCompactMode = true;
+    configStore.set('compactMode', true);
+
+    const savedCompact = configStore.get('compactBounds', { x: null, y: null, width: COMPACT_DEFAULT_WIDTH, height: COMPACT_DEFAULT_HEIGHT }) || {};
+    const targetWidth = Math.max(300, savedCompact.width || COMPACT_DEFAULT_WIDTH);
+    const targetHeight = Math.max(56, Math.min(84, savedCompact.height || COMPACT_DEFAULT_HEIGHT));
+    const targetX = (typeof savedCompact.x === 'number')
+      ? savedCompact.x
+      : Math.round(currentBounds.x + (currentBounds.width - targetWidth) / 2);
+    const targetY = (typeof savedCompact.y === 'number')
+      ? savedCompact.y
+      : currentBounds.y;
+
+    applyNativeBlur(mainWindow, 0, true);
+    mainWindow.setHasShadow(false);
+    mainWindow.setMinimumSize(300, 56);
+    mainWindow.setMaximumSize(960, 84);
+    mainWindow.setBounds({ x: targetX, y: targetY, width: targetWidth, height: targetHeight });
+  } else {
+    configStore.set('compactBounds', currentBounds);
+    isCompactMode = false;
+    configStore.set('compactMode', false);
+
+    const savedNormal = configStore.get('bounds', { x: null, y: null, width: 480, height: 560 }) || {};
+    const targetWidth = Math.max(280, savedNormal.width || 480);
+    const targetHeight = Math.max(320, savedNormal.height || 560);
+    const targetX = (typeof savedNormal.x === 'number')
+      ? savedNormal.x
+      : Math.round(currentBounds.x + (currentBounds.width - targetWidth) / 2);
+    const targetY = (typeof savedNormal.y === 'number')
+      ? savedNormal.y
+      : currentBounds.y;
+
+    mainWindow.setMaximumSize(0, 0);
+    mainWindow.setMinimumSize(280, 320);
+    mainWindow.setBounds({ x: targetX, y: targetY, width: targetWidth, height: targetHeight });
+    mainWindow.setHasShadow(true);
+    applyNativeBlur(mainWindow, 90, false);
+  }
+
+  if (mainWindow && mainWindow.webContents) {
+    mainWindow.webContents.send('compact-mode-changed', isCompactMode);
+  }
+}
+
 const isFirstTimeFlag = process.argv.includes('--first-time') || process.env.npm_config_first_time === 'true';
 
 function createWindow() {
-  const bounds = configStore.get('bounds', { width: 480, height: 560 });
+  const savedCompact = Boolean(configStore.get('compactMode', false)) && !isFirstTimeFlag;
+  isCompactMode = savedCompact;
+  const bounds = savedCompact
+    ? (configStore.get('compactBounds', { width: COMPACT_DEFAULT_WIDTH, height: COMPACT_DEFAULT_HEIGHT }) || {})
+    : configStore.get('bounds', { width: 480, height: 560 });
   const alwaysOnTop = configStore.get('alwaysOnTop', true);
 
   mainWindow = new BrowserWindow({
-    width: isFirstTimeFlag ? 480 : (bounds.width || 480),
-    height: isFirstTimeFlag ? 560 : (bounds.height || 560),
-    minWidth: 280,
-    minHeight: 320,
+    width: isFirstTimeFlag ? 480 : (bounds.width || (savedCompact ? COMPACT_DEFAULT_WIDTH : 480)),
+    height: isFirstTimeFlag ? 560 : (bounds.height || (savedCompact ? COMPACT_DEFAULT_HEIGHT : 560)),
+    minWidth: savedCompact ? 300 : 280,
+    minHeight: savedCompact ? 56 : 320,
+    maxWidth: savedCompact ? 960 : undefined,
+    maxHeight: savedCompact ? 84 : undefined,
 
 
 
@@ -106,7 +171,7 @@ function createWindow() {
     alwaysOnTop: alwaysOnTop,
     skipTaskbar: false,
     resizable: true,
-    hasShadow: true,
+    hasShadow: !savedCompact,
     icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -118,11 +183,18 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
 
   mainWindow.once('ready-to-show', () => {
-    applyNativeBlur(mainWindow, 90);
+    applyNativeBlur(mainWindow, isCompactMode ? 0 : 90, isCompactMode);
+  });
+
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (isCompactMode && input.type === 'keyDown' && input.key === 'Escape') {
+      event.preventDefault();
+      applyWindowMode(false);
+    }
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
-    applyNativeBlur(mainWindow, 90);
+    applyNativeBlur(mainWindow, isCompactMode ? 0 : 90, isCompactMode);
     // NOTE: Do NOT replay lastPlaybackState / lastEnrichedLyrics here.
     // The renderer fetches the same data via getCurrentState() in DOMContentLoaded,
     // and re-sending creates duplicate "loading lyrics" / translation pill races.
@@ -132,15 +204,23 @@ function createWindow() {
   mainWindow.on('resize', () => {
     if (!mainWindow) return;
     const currentBounds = mainWindow.getBounds();
-    configStore.set('bounds', currentBounds);
-    applyNativeBlur(mainWindow, 90);
+    if (isCompactMode) {
+      configStore.set('compactBounds', currentBounds);
+    } else {
+      configStore.set('bounds', currentBounds);
+      applyNativeBlur(mainWindow, 90, false);
+    }
   });
 
 
   mainWindow.on('move', () => {
     if (!mainWindow) return;
     const currentBounds = mainWindow.getBounds();
-    configStore.set('bounds', currentBounds);
+    if (isCompactMode) {
+      configStore.set('compactBounds', currentBounds);
+    } else {
+      configStore.set('bounds', currentBounds);
+    }
   });
 }
 
@@ -547,6 +627,10 @@ app.whenReady().then(async () => {
     }
   });
 
+  const savedPreferredAppId = configStore.get('preferredMediaAppId', null);
+  if (savedPreferredAppId) {
+    mediaWatcher.setPreferredAppId(savedPreferredAppId);
+  }
   mediaWatcher.start();
 });
 
@@ -644,6 +728,57 @@ ipcMain.handle('set-always-on-top', (_event, flag) => {
     mainWindow.setAlwaysOnTop(flag);
     configStore.set('alwaysOnTop', flag);
   }
+});
+
+ipcMain.handle('set-compact-mode', (_event, enabled) => {
+  applyWindowMode(Boolean(enabled));
+  return isCompactMode;
+});
+
+ipcMain.handle('set-track-offset', (_event, { trackKey, offsetMs }) => {
+  const key = trackKey ? normalizeTrackKey(trackKey) : currentTrackKey;
+  if (!key) return 0;
+  const clamped = Math.max(-5000, Math.min(5000, Math.round((Number(offsetMs) || 0) / 100) * 100));
+  const offsets = { ...(configStore.get('trackOffsets', {}) || {}) };
+  if (clamped === 0) {
+    delete offsets[key];
+  } else {
+    offsets[key] = clamped;
+  }
+  configStore.set('trackOffsets', offsets);
+  return clamped;
+});
+
+ipcMain.handle('set-track-line-offset', (_event, { trackKey, lineIndex, offsetMs }) => {
+  const key = trackKey ? normalizeTrackKey(trackKey) : currentTrackKey;
+  const idx = Number(lineIndex);
+  if (!key || !Number.isInteger(idx) || idx < 0) return 0;
+  const clamped = Math.max(-5000, Math.min(5000, Math.round((Number(offsetMs) || 0) / 100) * 100));
+  const allLineOffsets = { ...(configStore.get('trackLineOffsets', {}) || {}) };
+  const trackMap = { ...(allLineOffsets[key] || {}) };
+  if (clamped === 0) {
+    delete trackMap[idx];
+  } else {
+    trackMap[idx] = clamped;
+  }
+  if (Object.keys(trackMap).length === 0) {
+    delete allLineOffsets[key];
+  } else {
+    allLineOffsets[key] = trackMap;
+  }
+  configStore.set('trackLineOffsets', allLineOffsets);
+  return clamped;
+});
+
+ipcMain.handle('list-media-sessions', async () => {
+  return await mediaWatcher.listSessions();
+});
+
+ipcMain.handle('set-preferred-media-app', (_event, appId) => {
+  const normalized = appId && String(appId).trim() ? String(appId).trim() : null;
+  configStore.set('preferredMediaAppId', normalized);
+  mediaWatcher.setPreferredAppId(normalized);
+  return normalized;
 });
 
 ipcMain.handle('seek-playback', async (_event, positionMs) => {
