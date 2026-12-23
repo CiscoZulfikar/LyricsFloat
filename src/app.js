@@ -1535,6 +1535,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 4. Load Initial Configuration & Playback State
     const initialState = await window.lyricsFloatAPI.getCurrentState();
     if (initialState) {
+      const aboutBadge = document.querySelector('.about-badge');
+      if (aboutBadge && (initialState.platform === 'darwin' || initialState.platform === 'linux')) {
+        const osTag = initialState.platform === 'darwin' ? 'macOS (Beta)' : 'Linux (Beta)';
+        const ver = initialState.appVersion ? `v${initialState.appVersion}` : aboutBadge.textContent.trim();
+        aboutBadge.textContent = `${ver} • ${osTag}`;
+      }
+
       if (initialState.config) {
         settingsController.initFromConfig(initialState.config);
         trackOffsetsMap = initialState.config.trackOffsets && typeof initialState.config.trackOffsets === 'object'

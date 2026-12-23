@@ -1,5 +1,9 @@
 const { app, BrowserWindow, ipcMain, shell, session, desktopCapturer } = require('electron');
 
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-transparent-visuals');
+}
+
 if (process.platform === 'win32') {
   try {
     require('child_process').execSync('chcp 65001 > nul', { stdio: 'ignore' });
@@ -73,14 +77,19 @@ const { exec } = require('child_process');
 function applyNativeBlur(window, opacityPercent = 90, disable = false) {
   if (!window || window.isDestroyed()) return;
   try {
-    const hwndBuffer = window.getNativeWindowHandle();
-    const hwndInt = process.arch === 'x64' ? hwndBuffer.readBigInt64LE(0) : hwndBuffer.readInt32LE(0);
-    const scriptPath = path.join(__dirname, 'services', 'set-blur.ps1').replace('app.asar', 'app.asar.unpacked');
-    const disableFlag = disable ? ' -Disable' : '';
-    const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Hwnd ${hwndInt} -OpacityPercent ${Math.round(opacityPercent)}${disableFlag}`;
-    exec(cmd, (err) => {
-      if (err) console.warn('Blur application warning:', err.message);
-    });
+    if (process.platform === 'win32') {
+      const hwndBuffer = window.getNativeWindowHandle();
+      const hwndInt = process.arch === 'x64' ? hwndBuffer.readBigInt64LE(0) : hwndBuffer.readInt32LE(0);
+      const scriptPath = path.join(__dirname, 'services', 'set-blur.ps1').replace('app.asar', 'app.asar.unpacked');
+      const disableFlag = disable ? ' -Disable' : '';
+      const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptPath}" -Hwnd ${hwndInt} -OpacityPercent ${Math.round(opacityPercent)}${disableFlag}`;
+      exec(cmd, (err) => {
+        if (err) console.warn('Blur application warning:', err.message);
+      });
+    } else if (process.platform === 'darwin') {
+      window.setVibrancy(disable ? null : 'under-window');
+    }
+    // On Linux, transparent BrowserWindow + CSS backdrop-filter handle translucency directly.
   } catch (e) {
     console.warn('Native blur error:', e.message);
   }
@@ -128,7 +137,11 @@ function applyWindowMode(compact) {
       ? savedNormal.y
       : currentBounds.y;
 
-    mainWindow.setMaximumSize(0, 0);
+    if (process.platform === 'win32') {
+      mainWindow.setMaximumSize(0, 0);
+    } else {
+      mainWindow.setMaximumSize(10000, 10000);
+    }
     mainWindow.setMinimumSize(280, 320);
     mainWindow.setBounds({ x: targetX, y: targetY, width: targetWidth, height: targetHeight });
     mainWindow.setHasShadow(true);
@@ -141,14 +154,16 @@ function applyWindowMode(compact) {
 }
 
 const isFirstTimeFlag = process.argv.includes('--first-time') || process.env.npm_config_first_time === 'true';
+const isSmokeTestFlag = process.argv.includes('--smoke-test');
 
 function createWindow() {
-  const savedCompact = Boolean(configStore.get('compactMode', false)) && !isFirstTimeFlag;
+  const savedCompact = Boolean(configStore.get('compactMode', false)) && !isFirstTimeFlag && !isSmokeTestFlag;
   isCompactMode = savedCompact;
   const bounds = savedCompact
     ? (configStore.get('compactBounds', { width: COMPACT_DEFAULT_WIDTH, height: COMPACT_DEFAULT_HEIGHT }) || {})
     : configStore.get('bounds', { width: 480, height: 560 });
   const alwaysOnTop = configStore.get('alwaysOnTop', true);
+  const iconFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
 
   mainWindow = new BrowserWindow({
     width: isFirstTimeFlag ? 480 : (bounds.width || (savedCompact ? COMPACT_DEFAULT_WIDTH : 480)),
@@ -157,28 +172,29 @@ function createWindow() {
     minHeight: savedCompact ? 56 : 320,
     maxWidth: savedCompact ? 960 : undefined,
     maxHeight: savedCompact ? 84 : undefined,
-
-
-
-
-
-
     x: bounds.x || undefined,
     y: bounds.y || undefined,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
+    vibrancy: process.platform === 'darwin' && !savedCompact ? 'under-window' : undefined,
+    visualEffectState: process.platform === 'darwin' ? 'active' : undefined,
     alwaysOnTop: alwaysOnTop,
     skipTaskbar: false,
     resizable: true,
     hasShadow: !savedCompact,
-    icon: path.join(__dirname, 'build', 'icon.ico'),
+    icon: path.join(__dirname, 'build', iconFile),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true
     }
   });
+
+  if (process.platform === 'darwin' && alwaysOnTop) {
+    mainWindow.setAlwaysOnTop(true, 'floating');
+    mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
 
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
 
@@ -556,6 +572,53 @@ app.whenReady().then(async () => {
   await lyricsEnricher.init();
   createWindow();
 
+  if (isSmokeTestFlag) {
+    const prevCompact = configStore.get('compactMode', false);
+    const prevBounds = configStore.get('bounds', { x: null, y: null, width: 480, height: 560 });
+    const prevCompactBounds = configStore.get('compactBounds', { x: null, y: null, width: COMPACT_DEFAULT_WIDTH, height: COMPACT_DEFAULT_HEIGHT });
+    const restoreSmokeConfig = () => {
+      configStore.set('compactMode', prevCompact);
+      configStore.set('bounds', prevBounds);
+      configStore.set('compactBounds', prevCompactBounds);
+    };
+    const failTimer = setTimeout(() => {
+      restoreSmokeConfig();
+      console.error('SMOKE_TEST_TIMEOUT');
+      app.exit(1);
+    }, 15000);
+
+    mainWindow.webContents.once('did-finish-load', () => {
+      try {
+        applyWindowMode(true);
+        applyWindowMode(false);
+        const restoredBounds = mainWindow.getBounds();
+        if (!restoredBounds || restoredBounds.width < 280 || restoredBounds.height < 320) {
+          throw new Error(`Invalid restored bounds: ${JSON.stringify(restoredBounds)}`);
+        }
+        clearTimeout(failTimer);
+        restoreSmokeConfig();
+        console.log('SMOKE_TEST_OK');
+        app.exit(0);
+      } catch (err) {
+        clearTimeout(failTimer);
+        restoreSmokeConfig();
+        console.error('SMOKE_TEST_FAILED:', err);
+        app.exit(1);
+      }
+    });
+    return;
+  }
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    } else if (mainWindow) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    mediaWatcher.start();
+  });
+
   let trackChangeDebounceTimer = null;
 
   mediaWatcher.on('track-change', (track) => {
@@ -637,11 +700,13 @@ app.whenReady().then(async () => {
 // IPC Handlers
 ipcMain.handle('get-current-state', () => {
   const appVersion = app.getVersion();
+  const platform = process.platform;
   if (isFirstTimeFlag) {
     return {
       playbackState: lastPlaybackState,
       lyrics: null,
       appVersion,
+      platform,
       config: { ...configStore.data, hasSeenOnboarding: false, scrubberStyle: 'line', theme: 'theme-nordic-frost' }
     };
   }
@@ -649,6 +714,7 @@ ipcMain.handle('get-current-state', () => {
     playbackState: lastPlaybackState,
     lyrics: lastEnrichedLyrics,
     appVersion,
+    platform,
     config: configStore.data
   };
 });
@@ -725,7 +791,12 @@ ipcMain.handle('close-window', () => {
 
 ipcMain.handle('set-always-on-top', (_event, flag) => {
   if (mainWindow) {
-    mainWindow.setAlwaysOnTop(flag);
+    if (process.platform === 'darwin') {
+      mainWindow.setAlwaysOnTop(flag, 'floating');
+      mainWindow.setVisibleOnAllWorkspaces(flag, { visibleOnFullScreen: true });
+    } else {
+      mainWindow.setAlwaysOnTop(flag);
+    }
     configStore.set('alwaysOnTop', flag);
   }
 });
@@ -839,14 +910,28 @@ ipcMain.handle('check-for-updates', async () => {
 
 ipcMain.handle('download-and-install-update', async (_event, { downloadUrl, assetName }) => {
   try {
-    const destPath = path.join(app.getPath('temp'), assetName || 'LyricsFloat-Update.exe');
+    const defaultName = process.platform === 'win32'
+      ? 'LyricsFloat-Update.exe'
+      : process.platform === 'darwin'
+        ? 'LyricsFloat-Update.dmg'
+        : 'LyricsFloat-Update.AppImage';
+    const fileName = assetName || defaultName;
+    const destPath = path.join(app.getPath('temp'), fileName);
+
     await updaterService.downloadUpdate(downloadUrl, destPath, (progress) => {
       if (mainWindow && mainWindow.webContents) {
         mainWindow.webContents.send('update-download-progress', progress);
       }
     });
+
+    if (process.platform === 'linux' && /\.AppImage$/i.test(destPath)) {
+      require('fs').chmodSync(destPath, 0o755);
+    }
+
     await shell.openPath(destPath);
-    setTimeout(() => app.quit(), 600);
+    if (process.platform === 'win32') {
+      setTimeout(() => app.quit(), 600);
+    }
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
