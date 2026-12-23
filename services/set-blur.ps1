@@ -1,7 +1,8 @@
 param (
     [Parameter(Mandatory=$true)]
     [long]$Hwnd,
-    [int]$OpacityPercent = 90
+    [int]$OpacityPercent = 90,
+    [switch]$Disable
 )
 
 $code = @'
@@ -25,6 +26,17 @@ public class WinBlurHelper {
             DwmSetWindowAttribute(hwnd, 38, ref backdropType, sizeof(int));
         } catch {}
     }
+
+    public static void DisableAcrylic(IntPtr hwnd) {
+        try {
+            int cornerPreference = 1; // DWMWCP_DONOTROUND (let transparent pill define its own radius)
+            DwmSetWindowAttribute(hwnd, 33, ref cornerPreference, sizeof(int));
+        } catch {}
+        try {
+            int backdropType = 1; // DWMSBT_NONE
+            DwmSetWindowAttribute(hwnd, 38, ref backdropType, sizeof(int));
+        } catch {}
+    }
 }
 
 '@
@@ -35,8 +47,12 @@ try {
 
 try {
     $ptr = [IntPtr]$Hwnd
-    $alpha = [int](($OpacityPercent / 100.0) * 255)
-    [WinBlurHelper]::EnableAcrylic($ptr, $alpha)
+    if ($Disable) {
+        [WinBlurHelper]::DisableAcrylic($ptr)
+    } else {
+        $alpha = [int](($OpacityPercent / 100.0) * 255)
+        [WinBlurHelper]::EnableAcrylic($ptr, $alpha)
+    }
     Write-Host "SUCCESS"
 } catch {
     Write-Host "ERROR: $_"
